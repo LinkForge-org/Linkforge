@@ -19,10 +19,7 @@ export function linkQueryKey(workspaceId: string, linkId: string) {
   return ['workspaces', workspaceId, 'links', linkId] as const;
 }
 
-export function useLinks(
-  workspaceId: string | undefined,
-  filters: LinkListFilters = {},
-) {
+export function useLinks(workspaceId: string | undefined, filters: LinkListFilters = {}) {
   return useQuery({
     queryKey: linksQueryKey(workspaceId ?? 'none', filters),
     queryFn: () => getLinks(workspaceId as string, filters),

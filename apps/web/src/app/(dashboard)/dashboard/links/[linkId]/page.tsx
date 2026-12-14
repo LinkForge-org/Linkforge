@@ -26,9 +26,7 @@ import { useDeleteLink, useLink, useUpdateLink } from '@/features/links/queries'
 import { useActiveWorkspace } from '@/features/workspaces/queries';
 import { ApiClientError } from '@/lib/api-client';
 
-type FieldErrors = Partial<
-  Record<'destinationUrl' | 'title' | 'expiresAt' | 'maxClicks', string>
->;
+type FieldErrors = Partial<Record<'destinationUrl' | 'title' | 'expiresAt' | 'maxClicks', string>>;
 
 function errorMessage(error: unknown): string {
   return error instanceof ApiClientError
@@ -53,12 +51,8 @@ function LinkDetail({ link }: { link: LinkSummary }) {
   const [saved, setSaved] = useState(false);
   const [showCreated, setShowCreated] = useState(searchParams.get('created') === '1');
 
-  const canUpdate = workspace
-    ? hasWorkspacePermission(workspace.role, 'links:update')
-    : false;
-  const canDelete = workspace
-    ? hasWorkspacePermission(workspace.role, 'links:delete')
-    : false;
+  const canUpdate = workspace ? hasWorkspacePermission(workspace.role, 'links:update') : false;
+  const canDelete = workspace ? hasWorkspacePermission(workspace.role, 'links:delete') : false;
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -160,8 +154,8 @@ function LinkDetail({ link }: { link: LinkSummary }) {
 
           {!canUpdate ? (
             <Alert tone="info">
-              Your role can view this link but cannot edit it. Ask an owner, admin or
-              editor for changes.
+              Your role can view this link but cannot edit it. Ask an owner, admin or editor for
+              changes.
             </Alert>
           ) : null}
 
@@ -314,8 +308,8 @@ function LinkDetail({ link }: { link: LinkSummary }) {
             <section className="rounded-xl border border-danger/25 bg-danger/5 p-5">
               <h2 className="text-sm font-semibold text-danger">Danger zone</h2>
               <p className="mt-2 text-sm leading-6 text-muted">
-                Deleting a link hides it from your workspace and makes its short code
-                available again.
+                Deleting a link hides it from your workspace and makes its short code available
+                again.
               </p>
               <Button
                 variant="danger"
@@ -367,11 +361,7 @@ function LinkDetailState() {
 
 export default function LinkDetailPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="h-96 w-full animate-pulse rounded-xl bg-line/70" />
-      }
-    >
+    <Suspense fallback={<div className="h-96 w-full animate-pulse rounded-xl bg-line/70" />}>
       <LinkDetailState />
     </Suspense>
   );

@@ -6,19 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  and,
-  desc,
-  eq,
-  gt,
-  ilike,
-  isNull,
-  lt,
-  lte,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, desc, eq, gt, ilike, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { domains, links } from '@linkforge/database';
 import type {
   CreateLinkInput,
@@ -98,18 +86,12 @@ export class LinksService {
 
   async list(workspaceId: string, query: LinkListQuery): Promise<LinkListPage> {
     const now = new Date();
-    const baseConditions: SQL[] = [
-      eq(links.workspaceId, workspaceId),
-      isNull(links.deletedAt),
-    ];
+    const baseConditions: SQL[] = [eq(links.workspaceId, workspaceId), isNull(links.deletedAt)];
 
     if (query.state === 'active') {
       appendCondition(
         baseConditions,
-        and(
-          eq(links.status, 'active'),
-          or(isNull(links.expiresAt), gt(links.expiresAt, now)),
-        ),
+        and(eq(links.status, 'active'), or(isNull(links.expiresAt), gt(links.expiresAt, now))),
       );
     } else if (query.state === 'expired') {
       appendCondition(baseConditions, lte(links.expiresAt, now));
@@ -179,11 +161,7 @@ export class LinksService {
     return this.toSummary(row, new Date());
   }
 
-  async create(
-    workspaceId: string,
-    userId: string,
-    input: CreateLinkInput,
-  ): Promise<LinkSummary> {
+  async create(workspaceId: string, userId: string, input: CreateLinkInput): Promise<LinkSummary> {
     const domain = await this.getPlatformDomain();
     const expiresAt = this.parseExpiry(input.expiresAt);
 
@@ -245,11 +223,7 @@ export class LinksService {
     });
   }
 
-  async update(
-    workspaceId: string,
-    linkId: string,
-    input: UpdateLinkInput,
-  ): Promise<LinkSummary> {
+  async update(workspaceId: string, linkId: string, input: UpdateLinkInput): Promise<LinkSummary> {
     const existing = await this.requireRow(workspaceId, linkId);
     const values: Partial<typeof links.$inferInsert> = {};
 
@@ -362,9 +336,7 @@ export class LinksService {
       .select(linkSelection)
       .from(links)
       .innerJoin(domains, eq(domains.id, links.domainId))
-      .where(
-        and(eq(links.workspaceId, workspaceId), eq(links.id, linkId), isNull(links.deletedAt)),
-      )
+      .where(and(eq(links.workspaceId, workspaceId), eq(links.id, linkId), isNull(links.deletedAt)))
       .limit(1);
 
     const row = rows[0];

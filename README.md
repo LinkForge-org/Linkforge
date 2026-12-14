@@ -66,18 +66,18 @@ Local endpoints:
 
 Registration creates a verified-email-required account. The public Better Auth routes live under `/api/auth`; authenticated product routes use the `better-auth.session_token` cookie.
 
-| Method   | Route                                        | Access                                   |
-| -------- | -------------------------------------------- | ---------------------------------------- |
-| `GET`    | `/v1/me`                                     | Verified session                         |
-| `GET`    | `/v1/workspaces`                             | Verified session; ensures personal space |
-| `GET`    | `/v1/workspaces/:workspaceId`                | Workspace member                         |
-| `PATCH`  | `/v1/workspaces/:workspaceId`                | `workspace:update`                       |
-| `GET`    | `/v1/workspaces/:workspaceId/members`        | `members:read`                           |
-| `GET`    | `/v1/workspaces/:workspaceId/links`          | `links:read`                             |
-| `POST`   | `/v1/workspaces/:workspaceId/links`          | `links:create`                           |
-| `GET`    | `/v1/workspaces/:workspaceId/links/:linkId`  | `links:read`                             |
-| `PATCH`  | `/v1/workspaces/:workspaceId/links/:linkId`  | `links:update`                           |
-| `DELETE` | `/v1/workspaces/:workspaceId/links/:linkId`  | `links:delete`                           |
+| Method   | Route                                       | Access                                   |
+| -------- | ------------------------------------------- | ---------------------------------------- |
+| `GET`    | `/v1/me`                                    | Verified session                         |
+| `GET`    | `/v1/workspaces`                            | Verified session; ensures personal space |
+| `GET`    | `/v1/workspaces/:workspaceId`               | Workspace member                         |
+| `PATCH`  | `/v1/workspaces/:workspaceId`               | `workspace:update`                       |
+| `GET`    | `/v1/workspaces/:workspaceId/members`       | `members:read`                           |
+| `GET`    | `/v1/workspaces/:workspaceId/links`         | `links:read`                             |
+| `POST`   | `/v1/workspaces/:workspaceId/links`         | `links:create`                           |
+| `GET`    | `/v1/workspaces/:workspaceId/links/:linkId` | `links:read`                             |
+| `PATCH`  | `/v1/workspaces/:workspaceId/links/:linkId` | `links:update`                           |
+| `DELETE` | `/v1/workspaces/:workspaceId/links/:linkId` | `links:delete`                           |
 
 A user gets one personal workspace on registration (owner membership plus a free, active subscription). Requests for workspaces the user does not belong to return `WORKSPACE_NOT_FOUND`; insufficient roles return `WORKSPACE_FORBIDDEN`. The platform redirect domain is seeded at API startup from `PLATFORM_DOMAIN`.
 
