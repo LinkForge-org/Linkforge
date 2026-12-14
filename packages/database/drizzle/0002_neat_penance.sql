@@ -1,0 +1,3 @@
+ALTER TABLE "workspaces" ADD COLUMN "is_personal" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "workspaces_one_personal_uq" ON "workspaces" USING btree ("created_by_user_id") WHERE "workspaces"."is_personal" = true AND "workspaces"."created_by_user_id" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "workspaces" ADD CONSTRAINT "workspaces_personal_ck" CHECK ("workspaces"."is_personal" = false OR "workspaces"."created_by_user_id" IS NOT NULL);

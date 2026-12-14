@@ -1,0 +1,254 @@
+﻿
+PRODUCT ACTION PLAN
+LinkForge • Delivery roadmap and engineering backlog
+Version 1.0  |  5 December 2026
+
+
+1. Purpose and delivery strategy
+This action plan translates the architecture and PRD into an executable sequence of work. Delivery is milestone-based: establish a reproducible engineering foundation, prove authentication and tenant boundaries, deliver the core shortening flow, then add analytics and commercial features.
+2. Delivery principles
+Deliver vertical slices that work end-to-end rather than disconnected layers.
+Keep a prioritized backlog and define acceptance criteria before implementation.
+Protect the redirect path from unnecessary synchronous work.
+Automate quality checks early; do not postpone tests until the end.
+Deploy to staging continuously and treat production readiness as a separate gate.
+Review AI-generated changes for security, correctness, tests and maintainability.
+3. Workstreams
+Workstream
+Lead concern
+Primary deliverables
+Product and UX
+Discovery, requirements and interaction design
+Validated personas, flows, wireframes, design system and acceptance criteria.
+Platform foundation
+Monorepo, CI, Docker and environments
+Reproducible local/staging builds and deployment pipeline.
+Identity and tenancy
+Better Auth, sessions, workspaces and RBAC
+Secure account lifecycle and tenant isolation.
+Core links
+Link model, aliases and CRUD
+Create/manage links and redirect behavior.
+Redirect performance
+Cache, invalidation and load tests
+Fast and safe redirect workload.
+Analytics
+Event queue, worker and aggregates
+Basic and detailed analytics.
+Growth and monetization
+Domains, API, QR, billing
+Release 2/3 product capabilities.
+Operations and trust
+Monitoring, abuse and privacy
+Operational runbooks, reports, moderation and recovery.
+4. Milestone plan
+Milestone
+Estimate
+Main actions
+Exit gate
+M0 — Discovery and decisions
+1–3 days
+Confirm product name/domain, scope, roles, link semantics, analytics/privacy assumptions, success measures and release boundaries.
+Approved PRD, architecture baseline and prioritized backlog.
+M1 — Repository and infrastructure
+3–5 days
+Initialize pnpm/Turbo monorepo; create web/API/worker packages; Docker Compose; env validation; CI quality gate.
+All apps build; PostgreSQL and Redis healthy; clean clone setup documented.
+M2 — Database and identity
+4–7 days
+Better Auth Drizzle schema; migration workflow; registration, verification, login, logout, password reset; workspace provisioning and RBAC.
+Auth flows work; workspace is provisioned once; cross-tenant tests pass.
+M3 — Core link management
+4–7 days
+Link schema; code generator; URL validation; create/list/detail/update/deactivate/delete; dashboard flows.
+User can manage links end-to-end with correct permissions.
+M4 — Redirect engine
+3–5 days
+Domain/code lookup; cache; database fallback; expiry/status/click limits; invalidation; redirect tests.
+Redirect behavior correct and measured under load.
+M5 — Basic analytics
+4–7 days
+BullMQ; click events; retries; aggregation; dashboard totals and time series.
+Redirect does not wait for analytics persistence; worker failures observable.
+M6 — Security and launch readiness
+5–8 days
+Abuse reporting, rate limits, privacy policy, audit logs, monitoring, backup/restore, load and security testing.
+Staging launch checklist passed and operational runbooks approved.
+M7 — Release 2
+As prioritized
+Custom domains, QR codes, API keys, bulk links, collaboration and richer analytics.
+Feature acceptance and support processes complete.
+M8 — Release 3
+As prioritized
+Plans, billing, quotas, advanced reporting and enterprise features.
+Entitlements, billing reconciliation and support readiness complete.
+Estimates are indicative for one experienced full-stack developer and assume scope is controlled. They are not commitments. Email provider setup, payment-provider onboarding, design iteration, unfamiliar infrastructure and production incidents can extend the schedule.
+5. Detailed Phase 1 backlog
+ID
+Area
+Task
+Definition of done
+P1-01
+Repository
+Initialize Git repository, pnpm workspace and Turborepo.
+Root scripts work; lockfile committed; packages resolve.
+P1-02
+Applications
+Create Next.js web, NestJS API and worker applications.
+Each app has dev/build/typecheck scripts.
+P1-03
+Shared packages
+Create database, auth, contracts, config and shared packages.
+No circular dependencies; package boundaries documented.
+P1-04
+Local infrastructure
+Add PostgreSQL and Redis Compose services with health checks and volumes.
+Services start, persist data and pass health checks.
+P1-05
+Environment
+Add .env.example and per-app config validation.
+Missing/invalid required variables fail fast; secrets not committed.
+P1-06
+Database
+Configure Drizzle client, schema exports and migration scripts.
+Clean database can be migrated deterministically.
+P1-07
+Auth schema
+Generate Better Auth Drizzle schema using official workflow.
+Auth tables are represented in reviewed migrations.
+P1-08
+Product schema
+Create workspace, membership and domain/link baseline schemas.
+Constraints and ownership relationships are tested.
+P1-09
+Auth server
+Configure Better Auth in NestJS and mount handler correctly.
+Register/login/logout/session endpoints work.
+P1-10
+Auth frontend
+Configure React auth client and credentialed requests.
+Frontend can sign in and retrieve session.
+P1-11
+Workspace provisioning
+Create personal workspace and owner membership reliably.
+Provisioning is transactional or idempotent.
+P1-12
+Authorization
+Create session guard and workspace permission service.
+Protected endpoints reject missing/unauthorized sessions.
+P1-13
+API foundation
+Add prefix/versioning, validation, error format, health and Swagger.
+Health and docs endpoints work; errors are consistent.
+P1-14
+Frontend foundation
+Add route groups, dashboard shell and auth states.
+Protected dashboard redirects/denies correctly.
+P1-15
+Quality gate
+Add unit/integration test scaffolding and CI workflow.
+PR checks install, lint, typecheck, test and build.
+6. Release 1 backlog
+Link creation with generated code and optional custom alias.
+Link list with search, filters and cursor pagination.
+Link detail/edit/deactivate/delete operations.
+Redirect endpoint with domain and code resolution.
+Redis caching and cache invalidation.
+Expiry and click-limit behavior.
+Basic click event and aggregate count.
+Dashboard overview, link table and empty/error states.
+Abuse reporting and admin disable path.
+Rate limits and monitoring.
+7. Prioritization
+Priority
+Meaning
+Examples
+P0 — Must ship
+Required for secure and useful MVP.
+Auth, tenant isolation, create link, redirect, disable link, basic monitoring.
+P1 — Important
+Needed for a credible product shortly after MVP.
+Analytics charts, QR, custom domains, API keys.
+P2 — Later
+Commercial or advanced capability.
+Billing, team features, advanced exports, enterprise options.
+8. Definition of ready
+User problem and expected behavior are stated.
+Acceptance criteria and edge cases are documented.
+API/data implications and permissions are understood.
+Design or interaction reference exists where UI work is involved.
+Dependencies, migration impact and rollout considerations are identified.
+9. Definition of done
+Implementation meets acceptance criteria.
+Unit/integration/E2E tests are added at the appropriate layer.
+Type checks, lint and build pass.
+Security and authorization implications are reviewed.
+API documentation and user-facing copy are updated.
+Logging and metrics are sufficient to diagnose failures.
+Migration is reviewed and rollback/forward-fix strategy considered.
+Changes are peer-reviewed and deployed to staging.
+10. Release gates
+Gate
+Required evidence
+Internal alpha
+Core flow works locally; tests pass; no known cross-tenant access flaw.
+Private beta
+Staging deployment, email verification, backup, monitoring, abuse-report path and basic load test.
+Public MVP
+Terms/privacy/acceptable-use docs; incident contact; rate limits; tested restore; support and moderation process.
+Paid launch
+Billing webhooks verified, entitlements enforced server-side, reconciliation and refund/support workflows documented.
+11. Risk register
+Risk
+Likelihood/impact
+Mitigation / owner
+Scope creep
+High / High
+Release boundaries and change control; product owner.
+Tenant isolation bug
+Medium / Critical
+Central guards, DB constraints and negative authorization tests; backend lead.
+Redirect cache stale state
+Medium / High
+Explicit invalidation, TTL, versioning strategy and tests; backend lead.
+Queue outage or duplicate events
+Medium / Medium
+Retries, idempotency, monitoring and documented best-effort policy; platform lead.
+Abuse/phishing
+High / High
+Reporting, moderation, blocklists, throttles and emergency disable; product/ops.
+Analytics storage growth
+High / Medium
+Partitioning, aggregation, retention and quotas; data/platform.
+Auth cookie deployment issue
+Medium / High
+Staging tests on real domains/TLS; backend/frontend.
+Unexpected hosting cost
+Medium / Medium
+Usage monitoring, quotas, budget alerts and staged scaling; owner.
+12. Suggested weekly cadence
+Start of week: confirm top outcomes, refine tickets and identify dependencies.
+Daily: short progress check; raise blockers and review failing CI.
+Midweek: integrate frontend/API slices in staging and test complete flows.
+End of week: demo working software, review metrics/risks and update backlog.
+Before release: run regression, security checks, backup/restore checks and deployment rehearsal.
+13. First five working sessions
+Session
+Focus
+Expected output
+1
+Repo and tooling
+Monorepo, package scripts, app skeletons and CI.
+2
+Infrastructure and config
+Compose services, environment validation and connection checks.
+3
+Database foundation
+Better Auth schema, Drizzle setup and first reviewed migration.
+4
+Auth backend
+Better Auth mounted in NestJS; session endpoint and tests.
+5
+Auth frontend and tenancy
+Register/login UI, protected dashboard and personal workspace provisioning.
+

@@ -1,0 +1,10 @@
+node_modules
+dist
+**/next-env.d.ts
+.next
+out
+coverage
+.turbo
+pnpm-lock.yaml
+docs/project-planning
+packages/database/drizzle

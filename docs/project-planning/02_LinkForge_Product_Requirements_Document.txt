@@ -1,0 +1,271 @@
+﻿
+PRODUCT REQUIREMENTS DOCUMENT
+LinkForge • Production URL Shortener SaaS
+Version 1.0  |  5 December 2026
+
+
+Document control
+Field
+Value
+Product name
+LinkForge (working name; confirm trademark/domain availability before public launch)
+Product type
+Public, multi-tenant SaaS URL shortener
+Primary users
+Individuals, creators, marketers, teams, developers and businesses
+Status
+Initial product baseline; validate through discovery and user testing
+1. Product vision
+LinkForge makes long links easier to share, manage and measure. It provides reliable short links, a clear dashboard, useful click analytics and a developer-friendly API, with a path to custom domains and team collaboration.
+2. Problem statement
+Long URLs are difficult to share and manage across campaigns, social platforms, print materials and customer communications. Users also need to know whether links are being clicked, where engagement comes from and which links remain active. Existing lightweight tools may not provide the right combination of usability, ownership, analytics, API access and team workflows.
+3. Goals
+Allow a registered user to create a short link in a few seconds.
+Provide reliable, low-latency redirects with clear failure behavior.
+Allow users to organize, search, edit, deactivate and delete their links.
+Provide understandable click analytics and reporting.
+Support workspaces so the product can serve individuals and teams.
+Offer a stable, documented API for developer and business integrations.
+Create a secure foundation for custom domains, subscriptions and premium limits.
+4. Non-goals for initial release
+Building a full marketing attribution platform or customer data platform.
+Guaranteeing person-level unique visitor identification.
+Fetching arbitrary destination websites to generate rich previews.
+Launching enterprise SSO, complex approval workflows or white-label reseller features.
+Building a microservices architecture before scale requires it.
+Supporting every possible redirect customization in the first release.
+5. Target personas
+Persona
+Needs
+Success outcome
+Individual creator
+Shorten bio, content and campaign links; view basic clicks.
+Can create and manage links without technical knowledge.
+Marketer
+Campaign organization, custom aliases, analytics and exports.
+Can compare engagement and share campaign links.
+Small team
+Shared workspace, roles and visibility.
+Members collaborate without sharing passwords.
+Developer
+API keys, docs, predictable limits and stable responses.
+Can integrate link creation and reporting into their own workflow.
+Workspace owner
+Billing, domains, member administration and usage.
+Can control access, costs and platform configuration.
+6. Product scope by release
+Release
+Scope
+Exit condition
+MVP / Release 1
+Auth, personal workspace, core link creation and management, redirects, basic click counts, expiry, basic dashboard and operational controls.
+A user can register, create a short link, share it, see clicks and disable it; system passes security and reliability gates.
+Release 2
+Detailed analytics, custom domains, QR codes, API keys, bulk creation and team collaboration.
+Users can manage campaigns and teams; developer API is documented and rate-limited.
+Release 3
+Plans, quotas, billing, advanced reporting, enterprise features and deeper abuse automation.
+Paid plans and entitlements work end-to-end with billing reconciliation and support workflows.
+7. Functional requirements
+ID / requirement
+Description
+FR-001 Registration
+A visitor can register with an email and password; email verification is required before privileged use.
+FR-002 Authentication
+A user can sign in, sign out, recover a password and view the current session.
+FR-003 Workspace provisioning
+A successful account registration provisions a personal workspace and assigns the user the owner role.
+FR-004 Workspace access
+Users can only access workspaces where they have membership and appropriate permissions.
+FR-005 Create link
+An authorized user can submit a valid HTTP/HTTPS destination and receive a short URL.
+FR-006 Custom alias
+A user can request an alias; the system checks reserved words and uniqueness within the selected domain.
+FR-007 Link listing
+Users can list, search, filter and paginate links belonging to an authorized workspace.
+FR-008 Link update
+An authorized user can update permitted link metadata and destination; cache invalidation follows successful persistence.
+FR-009 Link deactivation
+An authorized user can disable a link; subsequent redirects must not continue using stale active cache state beyond the defined invalidation guarantees.
+FR-010 Link expiry
+A link can have an expiry timestamp; expired links return a documented unavailable response.
+FR-011 Redirect
+A valid active short link returns the configured redirect status and destination.
+FR-012 Click measurement
+Redirect requests can enqueue click events without waiting for analytics persistence.
+FR-013 Basic analytics
+Users can see total clicks and a basic time series or period summary for their links.
+FR-014 QR code
+Later release: user can generate and download a QR code for a short URL.
+FR-015 Custom domain
+Later release: user can add a domain, prove ownership and activate it after verification.
+FR-016 API access
+Later release: workspace owner/admin can create and revoke scoped API keys.
+FR-017 Abuse reporting
+A visitor or account holder can report an abusive link; admins can review and disable it.
+FR-018 Billing
+Later release: plans, quotas and subscription state govern entitlements.
+8. User journeys
+8.1 First-time user
+Visit marketing site and choose sign up.
+Register and verify email.
+System creates user and personal workspace; user is assigned owner.
+User lands on an onboarding state in the dashboard.
+User creates first link and copies the short URL.
+8.2 Create a short link
+Open the create-link form.
+Paste a valid HTTP/HTTPS URL.
+Optionally provide title, custom alias and expiry.
+Submit; backend validates workspace access, URL, alias and plan limits.
+System generates a secure code if no alias was requested, persists the record and returns the short URL.
+User copies or opens the short URL.
+8.3 Redirect and analytics
+Visitor requests short URL.
+Redirect service resolves hostname and code through cache/database.
+Service validates active state, expiry and other applicable restrictions.
+Click event is enqueued according to the reliability policy.
+Visitor receives redirect response.
+Worker processes analytics and updates aggregates.
+Owner views analytics in dashboard.
+9. Business rules
+Only HTTP and HTTPS destination URLs are allowed by default.
+Short codes are case-sensitive unless product research establishes otherwise; document the choice consistently.
+Aliases are unique per verified domain and cannot conflict with reserved routes.
+Default redirect status is 302.
+Expired, disabled, missing, password-protected and click-limit-exceeded links have distinct documented outcomes where appropriate.
+All link records belong to a workspace and a domain.
+Workspace roles: owner, admin, editor and viewer. Permission matrix must be enforced server-side.
+Plan quotas are enforced on the server, never only in the UI.
+Deletion behavior must define whether click history is deleted, anonymized or retained for a limited period.
+Analytics values are estimates where privacy-preserving deduplication is used.
+10. Permissions matrix
+Action
+Owner
+Admin
+Editor
+Viewer
+View workspace links
+Yes
+Yes
+Yes
+Yes
+Create links
+Yes
+Yes
+Yes
+No
+Edit/delete links
+Yes
+Yes
+Own or permitted
+No
+View analytics
+Yes
+Yes
+Yes
+Yes
+Manage members
+Yes
+Yes
+No
+No
+Manage domains
+Yes
+Yes
+No
+No
+Manage billing
+Yes
+No or delegated
+No
+No
+Manage API keys
+Yes
+Yes if granted
+No
+No
+Delete workspace
+Yes
+No
+No
+No
+The exact editor policy (all links versus own links) should be selected during implementation and reflected in the authorization service and tests.
+11. Non-functional requirements
+Category
+Requirement
+Performance
+Initial cached redirect p95 target <100 ms in selected region; normal API p95 target <300 ms. Validate with k6 and real deployment.
+Availability
+Initial service objective 99.9% monthly after launch readiness; define exclusions and measurement.
+Scalability
+API, redirect and workers can be scaled independently; database and Redis capacity monitored.
+Security
+TLS, secure sessions, RBAC, tenant isolation, rate limits, abuse controls, secret management and vulnerability management.
+Privacy
+Data minimization, transparent analytics, retention/deletion policy and privacy disclosures.
+Accessibility
+Core flows usable with keyboard, visible focus, semantic labels and reasonable contrast; target WCAG 2.2 AA.
+Reliability
+Migrations are versioned; backups and restoration tested; worker jobs retry safely.
+Compatibility
+Current supported versions of major browsers and mobile responsive layouts.
+12. Analytics definition
+Total clicks: accepted redirect requests counted by the event pipeline, with documented treatment of bots and retries.
+Unique visitors: privacy-preserving estimate, not a claim of identifying unique people.
+Referrer: normalized and possibly absent; browsers and privacy tools may omit it.
+Country: derived from trusted edge/provider metadata, not arbitrary client headers.
+Device/browser: parsed from user-agent with an explicit unknown category.
+Dashboard dates: timezone behavior must be specified; default to workspace timezone or UTC consistently.
+13. Abuse, trust and safety requirements
+Provide a public abuse-report path and internal moderation queue.
+Provide emergency disable capability for a link, domain or account.
+Apply creation throttles and monitor suspicious creation patterns.
+Maintain allow/deny lists and integrate a threat-intelligence provider only after legal, cost and operational review.
+Do not use the platform as an arbitrary server-side URL fetcher.
+Publish acceptable-use policy, privacy policy and terms before public launch.
+14. UX requirements
+Primary action (create short link) is prominent and reachable from the dashboard.
+Show clear validation errors near the relevant field.
+After successful creation, show the short URL with a one-click copy action and accessible feedback.
+Link list should expose destination, short URL, status, created date and click count.
+Provide useful empty, loading, error and permission-denied states.
+Confirm destructive actions and explain their consequences.
+Mobile layout must support creation, copying and basic analytics.
+15. Acceptance criteria for MVP
+A new user can register, verify email, sign in and sign out.
+Registration reliably provisions a personal workspace exactly once.
+A user cannot read or mutate another workspace's links by changing IDs in requests.
+Valid URLs can be shortened; invalid protocols and malformed inputs are rejected.
+Generated codes are collision-safe through database constraints and retry logic.
+Redirects respect active status, expiry and configured click limits.
+Changing or disabling a link invalidates relevant cache entries.
+Analytics processing is asynchronous and failures are observable.
+API and web tests cover the critical user journeys.
+Production-like staging passes security, load, backup and recovery checks.
+16. Product risks and mitigations
+Risk
+Mitigation
+Phishing/malware abuse
+Reporting, moderation, blocklists, throttles and emergency disable.
+Redirect latency
+Redis cache, lightweight handler, independent scaling and load testing.
+Analytics data growth
+Aggregation, partitioning, retention and query limits.
+Cross-tenant data exposure
+Centralized workspace authorization, negative tests and DB constraints.
+Auth cookie issues
+Staging tests with real HTTPS/subdomains and explicit trusted-origin configuration.
+Unexpected infrastructure cost
+Usage quotas, monitoring, retention controls and staged rollout.
+Product scope expansion
+Release gates; defer advanced features until MVP is reliable.
+17. Open product decisions
+Final product name, owned domains and trademark review.
+Free-plan limits and paid-plan packaging.
+Default short-code length and case sensitivity.
+Whether users can change destinations after a link has been shared.
+Analytics retention and privacy-preserving unique visitor method.
+Custom-domain verification method and supported DNS records.
+Payment provider and supported markets/currencies.
+Support, abuse response and account suspension policy.
+

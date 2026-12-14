@@ -1,0 +1,297 @@
+﻿
+DESIGN METHODOLOGY & IMPLEMENTATION PLAN
+LinkForge • Product design, UX process and technical delivery
+Version 1.0  |  5 December 2026
+
+
+1. Purpose
+This document defines how LinkForge should be researched, designed, validated and implemented. It connects product requirements to user experience, visual design, frontend architecture, backend contracts and release validation.
+2. Design philosophy
+Clarity over decoration: link creation and copying should be the fastest, clearest actions.
+Progressive disclosure: expose common controls first; keep advanced options such as expiry, password and campaign metadata discoverable but not overwhelming.
+Trust and transparency: clearly show destination domains, link status, analytics definitions and privacy behavior.
+Consistency: reuse spacing, typography, components, form patterns, tables and feedback states.
+Accessibility: semantic structure, keyboard access, focus visibility, readable contrast and screen-reader labels.
+Responsive by default: desktop analytics can be richer, but core workflows must work on mobile.
+Operational UX: loading, failure, empty, disabled, expired and permission states are designed—not left to browser defaults.
+3. Design methodology
+3.1 Discover
+Interview or survey representative creators, marketers, small teams and developers.
+Study competing products for onboarding, link creation, analytics, pricing, custom domains and API experience.
+Identify the highest-frequency jobs and friction points.
+Validate the proposed MVP and determine what users consider essential versus premium.
+Document assumptions and unresolved product decisions.
+3.2 Define
+Create personas and jobs-to-be-done statements.
+Map user journeys for registration, first link, link management and analytics review.
+Prioritize requirements using impact, confidence and effort.
+Define terminology: link, short code, domain, workspace, click, unique visitor estimate and active/expired status.
+Translate requirements into testable acceptance criteria.
+3.3 Ideate and structure
+Create information architecture and navigation model.
+Sketch low-fidelity dashboard, link list, create-link flow and analytics views.
+Define page-level content hierarchy and primary/secondary actions.
+Model edge states and permission differences before high-fidelity design.
+Review proposed workflows with representative users.
+3.4 Prototype
+Build clickable prototypes for key user journeys.
+Test first-link completion, link editing, copying, deactivation and analytics comprehension.
+Observe confusion and task completion rather than asking only whether the design looks good.
+Iterate before implementing complex components.
+3.5 Visual design
+Define color tokens, typography scale, spacing, radii, elevation and icon rules.
+Define component variants for buttons, inputs, selects, tables, dialogs, badges, tabs and charts.
+Design desktop, tablet and mobile breakpoints.
+Specify focus, hover, pressed, disabled, loading, error and success states.
+Use realistic sample data and long URLs to test layout resilience.
+3.6 Validate and hand off
+Run usability checks and accessibility review.
+Document component behavior, validation and API states.
+Link designs to user stories and acceptance criteria.
+Review implementation against designs in staging.
+Record decisions and changes to prevent design drift.
+4. Information architecture
+Area
+Pages / sections
+Primary user task
+Marketing
+Home, features, pricing, docs, terms, privacy
+Understand value and choose sign-up.
+Authentication
+Register, login, verify email, forgot/reset password
+Access an account securely.
+Dashboard
+Overview, recent links, usage summary, quick create
+Understand account activity and act quickly.
+Links
+All links, create, detail, edit, archive/deactivate
+Manage short links.
+Analytics
+Overview, link analytics, date filters, export
+Understand engagement.
+Domains
+Domain list, add, verification instructions, status
+Connect and manage custom domains (later release).
+Developers
+API keys, usage, API docs
+Integrate LinkForge (later release).
+Workspace
+Members, roles, settings
+Manage collaboration.
+Billing
+Plan, usage, invoices, payment method
+Manage subscription (later release).
+Account
+Profile, security, sessions, notifications
+Manage personal settings.
+5. Core user flows
+5.1 Registration and onboarding
+User submits name, email and password.
+Show field-level validation and password guidance.
+Send verification email and present a clear pending-verification state.
+After verification, provision or retrieve the personal workspace idempotently.
+Show a short onboarding checklist and a prominent create-link action.
+Do not require users to understand workspaces before their first successful link.
+5.2 Link creation
+Primary field: destination URL.
+Optional title and custom alias are visible or available under advanced options.
+Expiry and password protection can be progressive-disclosure options if included in the release.
+Show destination host and validation errors clearly.
+On success, present the generated short URL with copy, open and view-details actions.
+Use accessible copy feedback and avoid relying only on color or transient toast.
+5.3 Link management
+Table/card rows show short URL, destination, status, created date and clicks.
+Search by alias/title/destination; filters include active, disabled and expired.
+Actions are permission-aware and have confirmation where destructive.
+Long URLs wrap or truncate with an accessible way to inspect/copy the full value.
+Pagination and loading states prevent large datasets from degrading the page.
+5.4 Analytics
+Show selected date range and timezone.
+Lead with total clicks and trend, then breakdowns by date, referrer, country and device when available.
+Explain that unique visitor counts are estimates and may be affected by privacy controls and bot filtering.
+Provide empty states for new links and graceful unknown categories.
+Do not imply precision that the collection method cannot support.
+6. Visual design system
+Token family
+Guidance
+Color
+Define semantic tokens: primary, neutral, success, warning, danger, info, surface and border. Verify contrast in light/dark themes if both are supported.
+Typography
+Use a readable UI sans-serif; establish display, heading, body, label, caption and code styles.
+Spacing
+Use a consistent 4/8-point spacing rhythm; document container widths and responsive gutters.
+Components
+Buttons, inputs, selects, checkboxes, dialogs, dropdowns, tabs, badges, tables, cards, pagination, toasts and skeletons.
+Iconography
+Use one coherent icon library and consistent stroke/size conventions.
+Charts
+Use accessible labels, legends, date ranges, empty states and tabular alternatives for key data.
+Motion
+Use restrained transitions; respect reduced-motion preferences.
+Accessibility
+Keyboard navigation, focus order, labels, errors, contrast, semantics and responsive zoom.
+7. Frontend implementation methodology
+Use feature-oriented organization within the Next.js application. Shared UI components live in components/ui; domain-specific components and hooks live within features. Server components are preferred for static or server-loaded page composition; client components are used for interactivity, forms, charts and browser APIs.
+apps/web/src/
+├── app/
+│   ├── (marketing)/
+│   ├── (auth)/
+│   └── (dashboard)/
+├── components/
+│   ├── ui/
+│   ├── layout/
+│   └── feedback/
+├── features/
+│   ├── auth/
+│   ├── links/
+│   ├── analytics/
+│   ├── workspaces/
+│   └── settings/
+├── lib/
+│   ├── api-client.ts
+│   ├── auth-client.ts
+│   └── query-client.ts
+├── hooks/
+└── types/
+TanStack Query manages remote server state, caching and invalidation.
+React Hook Form and Zod manage complex form state and validation.
+Zustand is optional for genuinely shared client-only state; do not duplicate server state in it.
+Use a centralized API client for credentials, errors, request IDs and base URL.
+Use OpenAPI-generated types or shared contract schemas; avoid hand-maintained duplicate API types.
+Never place secrets in NEXT_PUBLIC_ variables.
+Design responsive tables and mobile alternatives for core link-management workflows.
+8. Backend implementation methodology
+NestJS modules should follow clear controller/service/repository boundaries. Controllers handle transport concerns; services enforce business rules; repositories encapsulate persistence; infrastructure adapters handle Redis, queues, email and storage.
+apps/api/src/modules/links/
+├── links.module.ts
+├── links.controller.ts
+├── links.service.ts
+├── links.repository.ts
+├── dto/
+│   ├── create-link.dto.ts
+│   └── update-link.dto.ts
+├── policies/
+└── tests/
+Validate input at API boundaries and revalidate important invariants in domain services.
+Authorize workspace access before fetching or mutating tenant-owned resources.
+Use transactions for multi-record state changes.
+Keep Redis and BullMQ behind infrastructure abstractions.
+Publish API contracts through Swagger and shared/generated client types.
+Use explicit error codes and consistent response envelopes.
+Make queue processors idempotent and observable.
+9. Design-to-development handoff
+Artifact
+Required content
+Consumer
+User journey
+Actors, entry point, steps, decisions, success and failure paths.
+Product, design, engineering, QA.
+Wireframe/prototype
+Layout, hierarchy, navigation and interactions.
+Frontend and product.
+Design spec
+Tokens, component variants, breakpoints, states and accessibility notes.
+Frontend.
+API contract
+Endpoint, method, auth, request/response, errors, pagination and rate limits.
+Frontend/backend/QA.
+Data contract
+Entity ownership, constraints, lifecycle, indexes and retention.
+Backend/data.
+Acceptance criteria
+Testable behavior and edge cases.
+Engineering and QA.
+Test plan
+Unit, integration, E2E, accessibility, security and performance coverage.
+QA/engineering.
+10. Testing and validation methodology
+Layer
+Coverage
+Unit
+URL validation, code generation, permissions, expiry and business rules.
+Integration
+PostgreSQL constraints, Drizzle repositories, Better Auth session verification, Redis and queue behavior.
+E2E
+Register, verify, login, create link, redirect, deactivate, view analytics.
+Authorization
+Cross-workspace read/update/delete attempts; role-based actions.
+Accessibility
+Keyboard-only flows, labels, focus, contrast and screen-reader announcements.
+Performance
+k6 redirect throughput, p95/p99, cache hit ratio, API load and queue lag.
+Resilience
+Redis unavailable, queue unavailable, worker restart, DB failover/restore and stale cache tests.
+Security
+Rate limits, injection, XSS, CSRF, SSRF protections for future fetchers, abuse workflows.
+11. Implementation sequence
+Step
+Implementation
+Validation
+Step 1 — Foundation
+Monorepo, apps, packages, CI, Docker Compose and env validation.
+Builds and local dependencies work from a clean clone.
+Step 2 — Database/auth
+Better Auth schema, Drizzle migrations, session integration and workspace provisioning.
+Registration, verification, login and workspace creation pass tests.
+Step 3 — UX foundation
+Design tokens, auth pages, dashboard shell, API client and route protection.
+A user can authenticate and reach a usable empty dashboard.
+Step 4 — Link vertical slice
+Create link form, API endpoint, repository, code generation and link list.
+User creates a link and sees it in the dashboard.
+Step 5 — Redirect vertical slice
+Host/code lookup, DB fallback, redirect status and cache.
+Short URL redirects correctly and safely.
+Step 6 — Lifecycle
+Edit, deactivate, delete, expiry, limits and cache invalidation.
+Link state changes are reflected reliably.
+Step 7 — Analytics
+Queue event, worker, aggregate schema and dashboard chart.
+Click activity appears without blocking redirect response.
+Step 8 — Launch readiness
+Abuse tools, security, monitoring, backup, load tests and runbooks.
+Staging meets launch gates.
+12. Environment and developer experience
+Use a committed lockfile and pin the package manager and Node.js runtime.
+Keep .env.example complete but secret-free; validate variables at application startup.
+Load root environment variables deliberately in each app; do not assume monorepo inheritance.
+Run PostgreSQL and Redis locally with Docker Compose; run web/API/worker in local processes for fast feedback.
+Provide root scripts for dev, build, lint, typecheck, test, db:generate, db:migrate and infrastructure lifecycle.
+Document setup, migrations, test commands and troubleshooting in README.
+13. Release and rollout methodology
+Use feature branches and reviewed pull requests.
+Run CI on every pull request: install, lint, typecheck, tests and build.
+Run integration tests against disposable PostgreSQL and Redis services.
+Deploy to staging before production and verify cookies, email, DNS, redirects and observability on real hostnames.
+Apply reviewed migrations as a controlled deployment step.
+Use health-gated rollouts and maintain a rollback or forward-fix plan.
+Release to a small beta cohort before public launch; monitor redirects, abuse reports and infrastructure cost.
+14. Design and implementation quality gates
+Gate
+Pass criteria
+Discovery gate
+Personas, top jobs, MVP scope and product assumptions documented.
+UX gate
+Critical journeys prototyped; usability and accessibility issues triaged.
+Design gate
+Components, responsive states, empty/error/loading states and content rules documented.
+Engineering gate
+Module boundaries, API contracts, migrations, auth and tenant controls reviewed.
+QA gate
+Critical E2E, security, performance and accessibility checks pass.
+Launch gate
+Monitoring, backups, recovery, abuse response, policies and support process ready.
+15. Recommended design deliverables
+Competitive review and product positioning brief.
+Personas and jobs-to-be-done.
+Information architecture and navigation map.
+Registration/onboarding, create-link, link-management and analytics user flows.
+Low-fidelity wireframes.
+Clickable prototype for first-link creation and management.
+Design system and component library.
+Responsive high-fidelity screens.
+Accessibility and interaction specification.
+Design QA checklist linked to implementation tickets.
+16. Final recommendation
+Design the MVP around one promise: a user can create a trustworthy short link, share it, manage its lifecycle and understand its basic performance without friction. Keep the initial interface focused, but build the backend boundaries, tenant model, migration discipline and operational controls needed for a real SaaS business. Add complexity only when validated user needs and measured system behavior justify it.
+

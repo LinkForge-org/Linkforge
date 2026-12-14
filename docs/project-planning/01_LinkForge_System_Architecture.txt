@@ -1,0 +1,318 @@
+﻿
+SYSTEM ARCHITECTURE
+Production SaaS URL Shortener • LinkForge
+Version 1.0  |  5 December 2026
+
+
+Document control
+Field
+Value
+Product
+LinkForge — multi-tenant URL-shortening SaaS
+Document purpose
+Define system boundaries, components, data architecture, integrations, security and operational design.
+Architecture style
+TypeScript monorepo; modular-monolith backend with independently deployable API and worker; separately scalable redirect workload.
+Status
+Baseline architecture for implementation; validate deployment and framework versions during repository setup.
+1. Executive summary
+LinkForge is a public SaaS platform that allows individuals and teams to create, manage, share and measure shortened URLs. The platform consists of a Next.js web application, a NestJS API, PostgreSQL as the system of record, Redis for low-latency caching and queues, and BullMQ workers for asynchronous processing.
+The system starts as a modular monolith rather than a collection of microservices. The API, redirect handler and worker share domain contracts and business rules but can be deployed and scaled as separate workloads. This keeps early operations manageable while preserving a path to independent scaling.
+2. Architecture principles
+API-first: all product operations are exposed through versioned, documented backend APIs.
+Single source of truth: PostgreSQL stores durable business data; Redis is an expendable cache and queue dependency.
+Tenant isolation: links, domains, API keys, usage and billing belong to workspaces.
+Fast redirects: redirect requests avoid synchronous analytics writes and unnecessary network calls.
+Secure by default: authentication, authorization, rate limits, input validation, abuse controls and privacy are cross-cutting requirements.
+Incremental complexity: start with a modular monolith and extract services only when scale or team boundaries justify it.
+Operational visibility: logs, metrics, traces, health checks, backups and recovery are part of the product, not post-launch extras.
+3. Technology stack
+Concern
+Technology
+Responsibility
+Monorepo
+pnpm workspaces + Turborepo
+Dependency management, task orchestration and shared packages.
+Frontend
+Next.js App Router + React + TypeScript
+Marketing site, authentication screens and SaaS dashboard.
+Backend
+NestJS + TypeScript
+REST API, business rules, authorization and redirect resolution.
+Authentication
+Better Auth
+Registration, sessions, verification, password reset and supported identity providers.
+Database
+PostgreSQL
+Durable users, workspaces, links, domains, billing and analytics data.
+ORM/migrations
+Drizzle ORM + Drizzle Kit
+Typed database access, schema and reviewed migrations.
+Cache/queue
+Redis + BullMQ
+Redirect cache, rate-limit primitives and asynchronous jobs.
+Validation
+Zod and NestJS validation conventions
+Request and shared-contract validation.
+API documentation
+NestJS Swagger / OpenAPI
+Discoverable and versioned API contract.
+Testing
+Jest, Supertest, Playwright, k6
+Unit, integration, browser and load testing.
+Deployment
+Docker + GitHub Actions
+Reproducible builds, CI and deployment automation.
+Observability
+Pino, Sentry, OpenTelemetry; metrics stack as needed
+Logs, errors, traces and service metrics.
+4. Context and deployment topology
+Production DNS and routing should distinguish the marketing site, application, API and short-link domain. Example hostnames are placeholders and must be replaced with owned domains.
+Hostname
+Workload
+Notes
+www.example.com
+Marketing site
+Public landing pages, documentation and pricing.
+app.example.com
+Next.js web application
+Authenticated dashboard and account flows.
+api.example.com
+NestJS API
+Versioned REST API and Better Auth endpoints.
+s.example.com
+Redirect workload
+Public short-link resolution; may initially route to the same NestJS codebase.
+Customer-owned domains
+Redirect workload
+Verified custom hostnames mapped to a workspace and domain record.
+Cloudflare or an equivalent edge provider can provide DNS, TLS, WAF and DDoS protection. The frontend may be deployed on a frontend platform; API and worker processes should run on infrastructure that supports persistent Node.js workloads. PostgreSQL and Redis should be private managed services or secured private containers.
+5. Logical component architecture
+Component
+Responsibilities
+Scaling consideration
+Web application
+Dashboard, forms, link list, analytics visualizations, account and workspace UI.
+Scale independently from redirect traffic.
+NestJS API
+Auth integration, link CRUD, workspaces, domains, API keys, billing, validation and authorization.
+Horizontal API replicas behind a load balancer.
+Redirect handler
+Resolve host + code, enforce status/expiry/password/click limits, enqueue click event, return redirect.
+Keep lightweight; independently scale when redirect traffic warrants it.
+Worker
+Consume click events, aggregate metrics, process expiry, notifications and other jobs.
+Scale by queue depth and processing latency.
+PostgreSQL
+Durable relational records and transactional workflows.
+Indexes, pooling, backups, partitioning and query tuning.
+Redis
+Redirect cache, queues and rate limiting.
+Monitor memory, eviction, persistence and queue durability.
+6. Repository architecture
+linkforge/
+├── apps/
+│   ├── web/                 # Next.js frontend
+│   ├── api/                 # NestJS API and redirect modules
+│   └── worker/              # BullMQ processors
+├── packages/
+│   ├── database/            # Drizzle client, schema and migrations
+│   ├── auth/                # Better Auth configuration and schema exports
+│   ├── contracts/           # Shared API schemas and types
+│   ├── config/              # Shared TS/ESLint configuration
+│   └── shared/              # Domain constants and utilities
+├── infrastructure/
+│   ├── docker/
+│   └── scripts/
+├── .github/workflows/
+├── docker-compose.yml
+├── pnpm-workspace.yaml
+├── turbo.json
+└── README.md
+The frontend must consume the backend through HTTP contracts. It must not import database schemas or access PostgreSQL directly. Shared packages should contain contracts and infrastructure code only where reuse is deliberate; avoid circular dependencies.
+7. Backend module boundaries
+Module
+Primary responsibility
+auth
+Better Auth integration, session verification and auth-related hooks.
+users
+User profile and account lifecycle.
+workspaces
+Workspace creation, membership, roles and tenant authorization.
+links
+Link creation, editing, deletion, status, alias and expiry business rules.
+redirects
+Host/code resolution, cache lookup, redirect response and event enqueue.
+analytics
+Click-event ingestion, aggregation and reporting APIs.
+domains
+Custom-domain registration, DNS verification and ownership.
+api-keys
+Developer credentials, scopes, revocation and usage.
+billing
+Plans, entitlements, subscription lifecycle and payment-provider integration.
+admin/abuse
+Reports, moderation, blocklists and operational administration.
+8. Data architecture
+Use PostgreSQL as the canonical store. Better Auth owns its authentication tables (user, session, account, verification and any plugin-specific tables). Product-owned tables include workspaces, workspace_members, domains, links, click_events, link_daily_stats, api_keys, subscriptions, qr_codes, abuse_reports and audit_logs.
+Table
+Key design points
+users/auth tables
+Generated and maintained according to Better Auth's Drizzle adapter schema.
+workspaces
+UUID primary key, name, unique slug, timestamps.
+workspace_members
+Composite key (workspace_id, user_id); constrained role enum: owner, admin, editor, viewer.
+domains
+Unique normalized hostname, workspace ownership, verification status, default-domain flag.
+links
+UUID ID, workspace_id, non-null domain_id, short_code, original_url, status, expiry, optional max_clicks and creator.
+click_events
+Append-oriented event records; partition by time when volume justifies it; retention policy required.
+link_daily_stats
+Pre-aggregated daily counts for fast dashboard queries.
+api_keys
+Store hashes, scopes, last-used timestamp, expiry and revocation metadata; reveal raw key only once.
+subscriptions
+Provider customer/subscription IDs, plan, status and billing period; never store card data.
+audit_logs
+Security-sensitive changes and administrative actions.
+Important constraints — A link must reference a domain belonging to the same workspace. Enforce this with a composite foreign key where practical and validate it in the service layer. Use a dedicated default-domain row so domain_id can be NOT NULL and uniqueness behaves predictably.
+9. Link and short-code model
+Use cryptographically secure random Base62 codes; do not expose sequential database IDs.
+Use unbiased sampling (rejection sampling or an equivalent unbiased method), not byte modulo alphabet length.
+Enforce uniqueness at the database level on (domain_id, short_code); retry safely on collisions.
+Reserve system paths and prohibited aliases.
+Normalize hostnames to a canonical form and validate custom domains before activation.
+Store destinations as validated HTTP/HTTPS URLs; define policy for internationalized hostnames and unusual ports.
+Support 302 as the default redirect. Use 301/308 only when permanent caching semantics are explicitly desired.
+10. Redirect request flow
+Receive request for hostname and short code.
+Resolve the hostname to a verified domain and lookup the cached link record.
+On cache miss, query PostgreSQL and cache eligible link metadata.
+Check active status, expiry, password requirement and click limit. Do not rely on stale cached status for sensitive controls.
+Enqueue a minimal click event without waiting for analytics persistence.
+Return the redirect response promptly.
+Worker enriches/normalizes permitted metadata, persists the event and updates aggregates.
+Failure policy — Define queue-outage behavior explicitly. The product may choose best-effort analytics to preserve redirect availability, but must count dropped events and alert. If analytics completeness is a contractual requirement, use a durable ingestion path rather than silently dropping events.
+11. Cache and queue strategy
+Suggested redirect cache key: redirect:{normalized-host}:{shortCode}.
+Start with a short configurable TTL (for example 5–15 minutes), then tune with observed traffic.
+Invalidate cache after link destination/status/expiry/password/click-limit changes.
+Consider negative caching for unknown codes with a very short TTL to reduce enumeration traffic.
+Use queue retries with exponential backoff, bounded attempts and a dead-letter/failure inspection process.
+Use idempotent event identifiers or deduplication where duplicate queue delivery could inflate analytics.
+Never treat Redis as the durable source of truth for links.
+12. Authentication and authorization
+Run one authoritative Better Auth instance inside the NestJS backend. Mount Better Auth's Node handler before body-parsing middleware, following the current Express integration documentation and matching the installed Express major version. Next.js uses the Better Auth React client and sends credentialed requests to the API.
+Use secure, HTTP-only cookies; configure SameSite, Secure, domain and trusted origins deliberately.
+Use HTTPS in production. Test cross-origin cookie behavior in staging.
+NestJS guards call Better Auth session verification and attach the authenticated user context.
+Every workspace-scoped endpoint verifies membership and permission; never trust a workspace ID supplied by the client.
+Use CSRF protections appropriate to the cookie/session configuration.
+API keys are separate machine credentials with scopes, quotas, hashing and revocation.
+Workspace provisioning should be transactional or idempotent and reliably triggered after user creation.
+13. Security and abuse prevention
+Validate destination URL syntax and allowed protocols; reject javascript:, data: and unsupported schemes.
+Do not fetch arbitrary destination URLs during link creation. If metadata previews are added, isolate fetchers and block private, loopback, link-local and cloud metadata ranges at every redirect hop.
+Rate-limit registration, login, link creation, alias checks, redirects where appropriate and API-key requests.
+Implement abuse reports, moderation workflows, deny lists and an emergency link/domain disable mechanism.
+Prevent open authorization boundaries: tenant checks must be applied to every read, update, delete and export.
+Use parameterized queries, output encoding, secure headers, dependency scanning and secret management.
+Trust forwarding and geolocation headers only from configured proxies/CDNs.
+Minimize IP collection; document purpose, retention and deletion. Avoid indefinite storage of raw IP addresses.
+Maintain audit logs for sensitive operations without logging passwords, tokens or raw API secrets.
+14. Analytics architecture
+Click events are append-oriented and can grow much faster than link records. Store only the fields required for the product's analytics promises. Aggregate by link and date into link_daily_stats. Consider monthly partitioning of click_events and a retention policy before high-volume launch. Unique visitor counts are estimates and require a clearly documented privacy-preserving method; they are not equivalent to authenticated unique people.
+15. API conventions
+Base path: /v1; keep Better Auth's /api/auth route separate.
+Use a consistent response envelope, documented error shape and correct HTTP status codes.
+Use cursor pagination for potentially large link and event collections.
+Validate inputs at the boundary and return actionable validation errors.
+Use idempotency keys for payment and other operations where retries could duplicate effects.
+Publish OpenAPI documentation and generate typed clients/contracts where appropriate.
+Apply workspace authorization and rate limits centrally.
+16. Observability and reliability
+Area
+Requirements
+Logging
+Structured logs with request/correlation IDs; redact secrets and sensitive headers.
+Errors
+Centralized exception handling and Sentry or equivalent.
+Metrics
+Redirect p50/p95/p99, error rate, cache hit ratio, queue depth, worker lag, DB pool saturation.
+Tracing
+OpenTelemetry instrumentation across API, database, Redis and worker where supported.
+Health
+Separate liveness, readiness and dependency health; keep public output minimal.
+Backups
+Automated PostgreSQL backups, point-in-time recovery and tested restore procedures.
+Deployments
+Staging environment, reviewed migrations, health-gated rollout and rollback strategy.
+Capacity
+Load-test redirect and API workloads independently; scale by measured bottlenecks.
+17. Non-functional targets
+Metric
+Initial target / policy
+Availability
+Target 99.9% monthly for the production service after operational maturity.
+Cached redirect latency
+Initial p95 target below 100 ms in the chosen deployment region; validate with real load tests.
+API latency
+Initial p95 target below 300 ms for ordinary reads/writes, excluding external providers.
+Analytics
+Asynchronous; processing lag measured and alerted.
+Cache hit ratio
+Aim for >90% on warm, repeat traffic; not a universal guarantee.
+Recovery
+Define RPO/RTO before launch; test database restoration and queue recovery.
+These are engineering objectives, not guarantees. Actual results depend on geography, infrastructure, traffic mix, cache behavior and measurement methodology.
+18. Deployment and environment strategy
+Local: Docker Compose for PostgreSQL and Redis; run web, API and worker in local Node processes.
+Staging: isolated database, Redis, domains, email provider and secrets; use realistic TLS/cookie configuration.
+Production: private managed PostgreSQL and Redis or secured private infrastructure; TLS, WAF, backups and restricted network access.
+Deploy web, API/redirect and worker as independently configurable workloads.
+Keep configuration per environment; do not assume root .env automatically loads into every monorepo package.
+Never expose production database/Redis ports publicly or use development credentials.
+19. Architecture evolution
+Do not start with microservices. Extract the redirect service, analytics pipeline or billing integration only when independent scaling, reliability, compliance or team ownership creates a measurable need. Preserve module boundaries and API contracts now so extraction remains feasible.
+20. Key architecture decisions (ADR summary)
+Decision
+Choice
+Rationale
+ADR-001
+TypeScript monorepo
+Shared contracts and consistent tooling across web, API and workers.
+ADR-002
+Next.js + NestJS
+Separate presentation and backend responsibilities.
+ADR-003
+Modular monolith
+Lower operational complexity with explicit domain boundaries.
+ADR-004
+PostgreSQL + Drizzle
+Relational integrity, transactions and typed SQL-oriented access.
+ADR-005
+Better Auth in API
+One source of session truth; avoid duplicate auth systems.
+ADR-006
+Redis + BullMQ
+Fast cache and asynchronous jobs.
+ADR-007
+Workspace tenancy
+Supports individual accounts, teams, plans and shared resources.
+ADR-008
+Independent redirect workload
+Allows redirect traffic to scale separately when needed.
+21. External technical references
+Better Auth documentation: https://www.better-auth.com/docs
+Better Auth Express integration: https://www.better-auth.com/docs/integrations/express
+Drizzle ORM: https://orm.drizzle.team/docs/overview
+Drizzle migrations: https://orm.drizzle.team/docs/migrations
+NestJS: https://docs.nestjs.com/
+Turborepo: https://turbo.build/repo/docs
+Docker Compose: https://docs.docker.com/compose/
+PostgreSQL: https://www.postgresql.org/docs/
+Redis: https://redis.io/docs/
+BullMQ: https://docs.bullmq.io/
+
