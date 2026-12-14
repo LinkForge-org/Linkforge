@@ -50,15 +50,9 @@ export default function LinksPage() {
   const updateMutation = useUpdateLink(workspace?.id);
   const deleteMutation = useDeleteLink(workspace?.id);
 
-  const canCreate = workspace
-    ? hasWorkspacePermission(workspace.role, 'links:create')
-    : false;
-  const canUpdate = workspace
-    ? hasWorkspacePermission(workspace.role, 'links:update')
-    : false;
-  const canDelete = workspace
-    ? hasWorkspacePermission(workspace.role, 'links:delete')
-    : false;
+  const canCreate = workspace ? hasWorkspacePermission(workspace.role, 'links:create') : false;
+  const canUpdate = workspace ? hasWorkspacePermission(workspace.role, 'links:update') : false;
+  const canDelete = workspace ? hasWorkspacePermission(workspace.role, 'links:delete') : false;
   const hasFilters = deferredSearch.length > 0 || state !== 'all';
   const page = links.data;
   const items = page?.data ?? [];

@@ -97,11 +97,7 @@ async function apiEnvelopeRequest<T>(
   return schema.parse(payload);
 }
 
-async function apiRequest<T>(
-  path: string,
-  schema: ZodType<T>,
-  init: RequestInit = {},
-): Promise<T> {
+async function apiRequest<T>(path: string, schema: ZodType<T>, init: RequestInit = {}): Promise<T> {
   return (await apiEnvelopeRequest(path, apiResponseSchema(schema), init)).data;
 }
 
@@ -158,10 +154,7 @@ export function getLinks(
   );
 }
 
-export function createLink(
-  workspaceId: string,
-  input: CreateLinkInput,
-): Promise<LinkSummary> {
+export function createLink(workspaceId: string, input: CreateLinkInput): Promise<LinkSummary> {
   return apiRequest(`/workspaces/${workspaceId}/links`, linkSummarySchema, {
     method: 'POST',
     body: JSON.stringify(input),
@@ -183,13 +176,8 @@ export function updateLink(
   });
 }
 
-export function deleteLink(
-  workspaceId: string,
-  linkId: string,
-): Promise<DeleteLinkResult> {
-  return apiRequest(
-    `/workspaces/${workspaceId}/links/${linkId}`,
-    deleteLinkResultSchema,
-    { method: 'DELETE' },
-  );
+export function deleteLink(workspaceId: string, linkId: string): Promise<DeleteLinkResult> {
+  return apiRequest(`/workspaces/${workspaceId}/links/${linkId}`, deleteLinkResultSchema, {
+    method: 'DELETE',
+  });
 }

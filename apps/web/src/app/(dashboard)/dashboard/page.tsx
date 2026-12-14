@@ -6,11 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { formatDate } from '@/features/links/format';
 import { LinkStatusBadge } from '@/features/links/link-status-badge';
 import { useLinks } from '@/features/links/queries';
-import {
-  useAccount,
-  useWorkspace,
-  useWorkspaces,
-} from '@/features/workspaces/queries';
+import { useAccount, useWorkspace, useWorkspaces } from '@/features/workspaces/queries';
 import { ApiClientError } from '@/lib/api-client';
 
 function roleLabel(role: string): string {
@@ -52,9 +48,7 @@ export default function DashboardPage() {
   const memberCount = detail.data?.memberCount ?? 1;
   const totalLinks = links.data?.meta.total ?? 0;
   const recentLinks = links.data?.data ?? [];
-  const canCreate = workspace
-    ? hasWorkspacePermission(workspace.role, 'links:create')
-    : false;
+  const canCreate = workspace ? hasWorkspacePermission(workspace.role, 'links:create') : false;
 
   const checklist = [
     {
@@ -108,16 +102,12 @@ export default function DashboardPage() {
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <article className="rounded-xl border border-line bg-panel p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
-            Workspace
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Workspace</p>
           <p className="mt-3 text-lg font-semibold">{workspace?.name ?? 'Provisioning'}</p>
           <p className="mt-1 text-sm text-muted">/{workspace?.slug ?? 'pending'}</p>
         </article>
         <article className="rounded-xl border border-line bg-panel p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
-            Links
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Links</p>
           <p className="mt-3 text-lg font-semibold tabular-nums">
             {links.isPending ? '…' : totalLinks}
           </p>
@@ -126,9 +116,7 @@ export default function DashboardPage() {
           </p>
         </article>
         <article className="rounded-xl border border-line bg-panel p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
-            Your role
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Your role</p>
           <p className="mt-3 text-lg font-semibold">
             {workspace ? roleLabel(workspace.role) : '-'}
           </p>
@@ -196,9 +184,7 @@ export default function DashboardPage() {
                     >
                       {link.title ?? link.shortCode}
                     </Link>
-                    <p className="mt-1 truncate font-mono text-xs text-muted">
-                      {link.shortUrl}
-                    </p>
+                    <p className="mt-1 truncate font-mono text-xs text-muted">{link.shortUrl}</p>
                   </div>
                   <LinkStatusBadge link={link} />
                   <div className="hidden w-24 text-right sm:block">
@@ -259,8 +245,8 @@ export default function DashboardPage() {
               </div>
             </dl>
             <p className="mt-4 text-xs leading-5 text-muted">
-              Link reads and writes are scoped to your workspace membership. Cross-workspace
-              access returns not found.
+              Link reads and writes are scoped to your workspace membership. Cross-workspace access
+              returns not found.
             </p>
           </div>
         </article>

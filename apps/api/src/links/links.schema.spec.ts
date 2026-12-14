@@ -1,9 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import {
-  createLinkSchema,
-  linkListQuerySchema,
-  updateLinkSchema,
-} from '@linkforge/contracts';
+import { createLinkSchema, linkListQuerySchema, updateLinkSchema } from '@linkforge/contracts';
 import { isReservedShortCode } from '@linkforge/shared';
 
 describe('link contracts', () => {
@@ -40,18 +36,24 @@ describe('link contracts', () => {
   });
 
   it('validates aliases against the short-code pattern', () => {
-    expect(createLinkSchema.safeParse({
-      destinationUrl: 'https://example.com',
-      shortCode: 'my-link_1',
-    }).success).toBe(true);
-    expect(createLinkSchema.safeParse({
-      destinationUrl: 'https://example.com',
-      shortCode: 'no spaces',
-    }).success).toBe(false);
-    expect(createLinkSchema.safeParse({
-      destinationUrl: 'https://example.com',
-      shortCode: 'ab',
-    }).success).toBe(false);
+    expect(
+      createLinkSchema.safeParse({
+        destinationUrl: 'https://example.com',
+        shortCode: 'my-link_1',
+      }).success,
+    ).toBe(true);
+    expect(
+      createLinkSchema.safeParse({
+        destinationUrl: 'https://example.com',
+        shortCode: 'no spaces',
+      }).success,
+    ).toBe(false);
+    expect(
+      createLinkSchema.safeParse({
+        destinationUrl: 'https://example.com',
+        shortCode: 'ab',
+      }).success,
+    ).toBe(false);
   });
 
   it('reserves system aliases case-insensitively', () => {

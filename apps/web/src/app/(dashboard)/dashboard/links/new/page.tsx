@@ -30,9 +30,7 @@ export default function NewLinkPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  const canCreate = workspace
-    ? hasWorkspacePermission(workspace.role, 'links:create')
-    : false;
+  const canCreate = workspace ? hasWorkspacePermission(workspace.role, 'links:create') : false;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,8 +101,8 @@ export default function NewLinkPage() {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
         <Alert tone="info">
-          Your role does not allow creating links in this workspace. Ask an owner, admin or
-          editor to create one.
+          Your role does not allow creating links in this workspace. Ask an owner, admin or editor
+          to create one.
         </Alert>
         <Link href="/dashboard/links" className="text-sm font-semibold text-accent">
           Back to links
