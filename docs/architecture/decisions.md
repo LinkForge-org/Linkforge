@@ -50,6 +50,14 @@ Development logs verification and reset links because no production email provid
 
 The permission matrix grants editors `links:update` and `links:delete`, so link authorization follows the workspace boundary rather than link ownership. Owners, admins, and editors may manage every non-deleted link in their workspace; viewers have read-only access. `created_by_user_id` is retained for audit and display but is not an authorization boundary. This resolves the previously deferred editor-policy decision. If per-creator editing is introduced later, it must be an explicit policy with matching contracts, guard behavior, and UI states.
 
+## ADR-012: Redirects use a cache-aside path with PostgreSQL as authority
+
+Public redirects live at `GET /r/:shortCode`, outside the `/v1` API prefix, so short links do not collide with API, auth, documentation, or reserved application paths. Resolution normalizes the request hostname, requires an active verified domain, and treats short codes as case-sensitive.
+
+Redis caches active redirect metadata by normalized hostname and short code. PostgreSQL remains the source of truth: cache misses, Redis unavailability, and invalid cache payloads fall back to the database. Link updates and soft deletion invalidate the corresponding cache entry, and a configurable TTL caps stale data if invalidation fails. The redirect response is `302` with `Cache-Control: no-store` so browsers and intermediaries do not bypass status, expiry, or click-limit checks.
+
+Links with `max_clicks` are claimed through a conditional PostgreSQL update that verifies current active status, expiry, password protection, and remaining clicks. This preserves concurrency safety even with stale cache metadata. Links without a click limit avoid the synchronous write; M5 analytics will count those redirects asynchronously. Unknown domains or codes return `404`; known but unavailable links return `410`.
+
 ## Deferred decisions for later phases
 
 - Production email transport and deliverability configuration.

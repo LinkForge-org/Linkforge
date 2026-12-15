@@ -19,6 +19,7 @@ import type {
 import { isReservedShortCode } from '@linkforge/shared';
 import { hasPostgresErrorCode } from '../common/postgres-errors';
 import { DatabaseService } from '../database/database.service';
+import { RedirectCacheService } from '../redirects/redirect-cache.service';
 import { decodeLinkCursor, encodeLinkCursor } from './link-cursor';
 import { generateShortCode } from './short-code';
 
@@ -76,6 +77,7 @@ export class LinksService {
 
   constructor(
     private readonly database: DatabaseService,
+    private readonly redirectCache: RedirectCacheService,
     config: ConfigService,
   ) {
     const configuredUrl = config.get<string>('PLATFORM_URL');
@@ -268,10 +270,13 @@ export class LinksService {
       throw this.notFound();
     }
 
+    await this.redirectCache.invalidate(existing.domainHostname, existing.shortCode);
+
     return this.get(workspaceId, linkId);
   }
 
   async remove(workspaceId: string, linkId: string): Promise<DeleteLinkResult> {
+    const existing = await this.requireRow(workspaceId, linkId);
     const deleted = await this.database.db
       .update(links)
       .set({ deletedAt: new Date() })
@@ -281,6 +286,8 @@ export class LinksService {
     if (!deleted[0]) {
       throw this.notFound();
     }
+
+    await this.redirectCache.invalidate(existing.domainHostname, existing.shortCode);
 
     return { id: deleted[0].id };
   }
@@ -362,7 +369,7 @@ export class LinksService {
       id: row.id,
       workspaceId: row.workspaceId,
       shortCode: row.shortCode,
-      shortUrl: `${baseUrl}/${row.shortCode}`,
+      shortUrl: `${baseUrl}/r/${row.shortCode}`,
       destinationUrl: row.destinationUrl,
       title: row.title,
       status: row.status,

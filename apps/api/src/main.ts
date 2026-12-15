@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { RequestMethod } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -31,7 +32,12 @@ async function bootstrap(): Promise<void> {
   app.useBodyParser('json', { limit: '1mb' });
   app.useBodyParser('urlencoded', { extended: true, limit: '1mb' });
 
-  app.setGlobalPrefix('v1');
+  app.setGlobalPrefix('v1', {
+    exclude: [
+      { path: 'r/:shortCode', method: RequestMethod.GET },
+      { path: 'r/:shortCode', method: RequestMethod.HEAD },
+    ],
+  });
   app.useGlobalFilters(new ApiExceptionFilter());
   app.enableShutdownHooks();
 
@@ -42,6 +48,8 @@ async function bootstrap(): Promise<void> {
     .addTag('health')
     .addTag('auth')
     .addTag('workspaces')
+    .addTag('links')
+    .addTag('redirects')
     .addCookieAuth('better-auth.session_token')
     .build();
 

@@ -6,6 +6,7 @@ import { DatabaseModule } from './database/database.module';
 import { DomainsModule } from './domains/domains.module';
 import { HealthModule } from './health/health.module';
 import { LinksModule } from './links/links.module';
+import { RedirectsModule } from './redirects/redirects.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 
 @Module({
@@ -20,6 +21,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     AuthModule,
     WorkspacesModule,
     LinksModule,
+    RedirectsModule,
     DomainsModule,
     HealthModule,
   ],

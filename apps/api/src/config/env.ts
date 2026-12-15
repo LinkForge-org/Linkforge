@@ -19,6 +19,7 @@ const envSchema = z.object({
     .max(253)
     .default('localhost'),
   PLATFORM_URL: z.url().optional(),
+  REDIRECT_CACHE_TTL_SECONDS: z.coerce.number().int().min(1).max(3600).default(60),
 });
 
 export type ApiEnv = z.infer<typeof envSchema>;

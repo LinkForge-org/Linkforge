@@ -4,7 +4,7 @@ LinkForge is a multi-tenant URL shortener SaaS built as a TypeScript modular mon
 
 ## Current status
 
-Phases 1 through 4 (foundation, database, authentication, workspace tenancy, and core link management) are implemented:
+Phases 1 through 5 (foundation, database, authentication, workspace tenancy, core link management, and redirects) are implemented:
 
 - pnpm workspace + Turborepo task pipeline
 - Next.js web application with Tailwind CSS, registration, verification, sign-in, password reset, and a protected dashboard
@@ -13,12 +13,13 @@ Phases 1 through 4 (foundation, database, authentication, workspace tenancy, and
 - Personal workspace provisioning, membership-based tenancy, and server-enforced owner/admin/editor/viewer permissions
 - Link creation with generated or custom aliases, expiry and click limits, listing with search/state filters and cursor pagination, editing, pause/disable, and soft deletion
 - Permission-aware link list, create, and detail/edit dashboard pages
+- Public redirect resolution at `/r/:shortCode` with Redis cache, PostgreSQL fallback, status/expiry/click-limit enforcement, and cache invalidation
 - Worker runtime with Redis connectivity and graceful shutdown
 - Drizzle ORM/database package with PostgreSQL client, product schema, generated migrations, and migration tests
 - Shared packages for configuration, domain utilities, permissions, and API contracts
 - ESLint, Prettier, Jest, Docker Compose for PostgreSQL and Redis, and a GitHub Actions quality gate
 
-Public redirect resolution, custom-domain verification, analytics, and billing are not implemented yet. Generated short URLs are managed in the dashboard but will not resolve until the redirect phase ships.
+Custom-domain verification, click analytics, and billing are not implemented yet. Redirects return `302 Found`; unknown links return `404`, and expired, disabled, password-protected, or click-limit-exceeded links return `410 Gone`.
 
 ## Requirements
 
@@ -59,6 +60,7 @@ Local endpoints:
 - API health: http://localhost:4000/v1/health
 - API liveness: http://localhost:4000/v1/health/live
 - Better Auth: http://localhost:4000/api/auth
+- Short links: http://localhost:4000/r/<shortCode>
 - Swagger UI: http://localhost:4000/docs
 - OpenAPI JSON: http://localhost:4000/docs-json
 
@@ -78,16 +80,19 @@ Registration creates a verified-email-required account. The public Better Auth r
 | `GET`    | `/v1/workspaces/:workspaceId/links/:linkId` | `links:read`                             |
 | `PATCH`  | `/v1/workspaces/:workspaceId/links/:linkId` | `links:update`                           |
 | `DELETE` | `/v1/workspaces/:workspaceId/links/:linkId` | `links:delete`                           |
+| `GET`    | `/r/:shortCode`                             | Public                                   |
 
 A user gets one personal workspace on registration (owner membership plus a free, active subscription). Requests for workspaces the user does not belong to return `WORKSPACE_NOT_FOUND`; insufficient roles return `WORKSPACE_FORBIDDEN`. The platform redirect domain is seeded at API startup from `PLATFORM_DOMAIN`.
 
 Link listing accepts `search`, `state` (`all`, `active`, `paused`, `disabled`, `expired`), `cursor`, and `limit`. Codes are generated as seven Base62 characters by default or supplied as a 3-64 character custom alias. Aliases are globally unique per domain among non-deleted links. The short URL origin uses `PLATFORM_URL`, falling back to the `BETTER_AUTH_URL` origin.
 
+Redirects resolve the request hostname and case-sensitive short code, cache active link metadata in Redis, and fall back to PostgreSQL when Redis is unavailable. Link updates and deletions invalidate the cache entry. Limited links are claimed with an atomic conditional update before redirecting; unlimited links avoid a synchronous database write. Cache entries expire after `REDIRECT_CACHE_TTL_SECONDS` (default 60) as a second line of defense.
+
 ## Repository layout
 
 ```text
 apps/
-  api/          NestJS API (versioned REST, auth, workspaces, links, redirects later)
+  api/          NestJS API (versioned REST, auth, workspaces, links, redirects)
   web/          Next.js App Router frontend (auth, onboarding, links dashboard)
   worker/       Background worker process (queues later)
 packages/
@@ -126,7 +131,7 @@ infrastructure/ Deployment and operational assets (later phases)
 
 ## Environment files
 
-- The API validates `NODE_ENV`, `API_PORT`, `DATABASE_URL`, `REDIS_URL`, `WEB_ORIGIN`, `BETTER_AUTH_URL`, and `BETTER_AUTH_SECRET` at startup. `PLATFORM_DOMAIN` defaults to `localhost`; `PLATFORM_URL` optionally overrides the origin used to build platform short URLs. It loads `apps/api/.env.local`, `apps/api/.env`, then the repository root `.env`.
+- The API validates `NODE_ENV`, `API_PORT`, `DATABASE_URL`, `REDIS_URL`, `WEB_ORIGIN`, `BETTER_AUTH_URL`, and `BETTER_AUTH_SECRET` at startup. `PLATFORM_DOMAIN` defaults to `localhost`; `PLATFORM_URL` optionally overrides the origin used to build platform short URLs; `REDIRECT_CACHE_TTL_SECONDS` defaults to 60. It loads `apps/api/.env.local`, `apps/api/.env`, then the repository root `.env`.
 - The worker loads the repository root `.env` and then `apps/worker/.env`, and validates `NODE_ENV` and `REDIS_URL`.
 - The database package loads the repository root `.env` and then `packages/database/.env`.
 - Next.js loads `apps/web/.env`. Only non-secret values may use the `NEXT_PUBLIC_` prefix.
