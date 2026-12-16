@@ -25,7 +25,8 @@ Record the environment, date, and approver for each checked item in the deployme
       `support@linkforge.example` placeholder remains.
 - [ ] Rate-limit values are reviewed for expected traffic (`RATE_LIMIT_AUTH_PER_MINUTE=60`,
       `RATE_LIMIT_API_PER_MINUTE=300`, `RATE_LIMIT_REDIRECT_PER_MINUTE=1200`,
-      `RATE_LIMIT_LINK_CREATE_PER_MINUTE=30`, `RATE_LIMIT_ABUSE_PER_10_MINUTES=10` by default).
+      `RATE_LIMIT_LINK_CREATE_PER_MINUTE=30`, `RATE_LIMIT_ABUSE_PER_10_MINUTES=10`,
+      `RATE_LIMIT_INVITE_PER_10_MINUTES=20` by default).
 
 ## 2. Platform and data
 
@@ -79,7 +80,39 @@ Record the environment, date, and approver for each checked item in the deployme
 - [ ] Support/abuse handling ownership and response expectations are documented for the on-call
       rotation.
 
-## 5. Monitoring, logging, and alerts
+## 5. Collaboration and invitations
+
+- [ ] An owner/admin can create, list, and revoke workspace invitations and change or remove
+      members at `/dashboard/members`; editors and viewers receive
+      `403 WORKSPACE_FORBIDDEN` on invitation/member management and do not see the Members
+      navigation item.
+- [ ] Invitation role ranks are enforced: actors can assign or manage only lower-ranked roles,
+      owner membership is immutable, and self role changes or self removal return `403`. Removing a
+      member prevents that user from restoring access with either a pending or previously accepted
+      invitation token.
+- [ ] Invitation tokens are 32 random bytes (base64url; 43 characters), and the database stores
+      only SHA-256 hashes. Pending invitations are unique per workspace and lowercased email,
+      expire after seven days, and expired pending invitations are replaced safely. Revoked and
+      expired tokens return the documented errors, and unknown tokens return
+      `404 INVITATION_NOT_FOUND`.
+- [ ] Public preview works without authentication. Acceptance requires a verified session with the
+      matching email; mismatched accounts are blocked with `403 INVITATION_EMAIL_MISMATCH`.
+      `/invitations/[token]` preserves the redirect through sign-in, sign-up, and email
+      verification, and accepting the invitation selects the joined workspace in the dashboard
+      switcher.
+- [ ] `POST /v1/workspaces/:workspaceId/invitations` enforces
+      `RATE_LIMIT_INVITE_PER_10_MINUTES` and returns `429` with `Retry-After` at the threshold.
+      Invitation creation returns an accept URL once to the privileged creator.
+- [ ] Before public traffic, configure a transactional email provider for verification,
+      password-reset, and workspace invitation messages and verify SPF/DKIM/DMARC. Until then,
+      production logs `auth.email.delivery_not_configured` without tokens and owners/admins must
+      share the returned accept URL manually through an approved channel.
+- [ ] `workspace_member.invited`, `workspace_member.invitation_accepted`,
+      `workspace_member.invitation_revoked`, `workspace_member.role_changed`, and
+      `workspace_member.removed` audit events are visible to owners/admins and contain no
+      invitation tokens or raw secrets.
+
+## 6. Monitoring, logging, and alerts
 
 - [ ] The metrics scraper is configured with the bearer token, and dashboards/alerts from
       [monitoring-and-alerting.md](monitoring-and-alerting.md) are enabled.
@@ -95,23 +128,24 @@ Record the environment, date, and approver for each checked item in the deployme
 - [ ] A 429 rate-limit check has been observed with a deliberately low threshold on staging and the
       threshold restored afterward.
 
-## 6. Backup and restore drill
+## 7. Backup and restore drill
 
 - [ ] `node --env-file=.env infrastructure/scripts/backup.mjs --out <dir>` produces a non-empty custom
       dump plus `.sha256` checksum, stored encrypted off-host.
 - [ ] Restore the backup into an isolated staging database with
       `RESTORE_DATABASE_URL=... node infrastructure/scripts/restore.mjs --file <dump> --confirm`.
-- [ ] After restore, `pnpm db:check`, `/v1/health/ready`, redirects, workspace counts, analytics
-      totals, audit events, and recent abuse reports are verified.
+- [ ] After restore, `pnpm db:check`, `/v1/health/ready`, redirects, workspace/member counts,
+      invitation statuses, analytics totals, audit events, and recent abuse reports are verified.
 - [ ] Restore time is recorded against the target recovery time objective in
       [backup-and-restore.md](backup-and-restore.md).
 - [ ] Backup failure and retention alerts are configured.
 
-## 7. Rollout and rollback
+## 8. Rollout and rollback
 
 - [ ] Deploy API/worker/web from a tagged commit with migration compatibility reviewed.
 - [ ] Smoke checks pass after rollout: sign-in, link creation, redirect, analytics (allow worker
-      processing time), abuse report submission/moderation, and audit log visibility.
+      processing time), workspace invitation/acceptance and member management, abuse report
+      submission/moderation, and audit log visibility.
 - [ ] Rollback path is documented: deploy the previous application image/tag; database migrations are
       forward-only unless a tested down migration exists. Restore from backup only as a last resort.
 - [ ] Incident contacts, secret rotation owner, and customer/abuse communication owner are listed in

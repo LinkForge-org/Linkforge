@@ -7,7 +7,7 @@ import { WorkspaceAnalytics } from '@/features/analytics/workspace-analytics';
 import { formatDate } from '@/features/links/format';
 import { LinkStatusBadge } from '@/features/links/link-status-badge';
 import { useLinks } from '@/features/links/queries';
-import { useAccount, useWorkspace, useWorkspaces } from '@/features/workspaces/queries';
+import { useAccount, useActiveWorkspace, useWorkspace } from '@/features/workspaces/queries';
 import { ApiClientError } from '@/lib/api-client';
 
 function roleLabel(role: string): string {
@@ -22,13 +22,13 @@ function errorMessage(error: unknown): string {
 
 export default function DashboardPage() {
   const account = useAccount();
-  const workspaces = useWorkspaces();
-  const workspace = workspaces.data?.[0];
+  const activeWorkspace = useActiveWorkspace();
+  const workspace = activeWorkspace.workspace;
   const detail = useWorkspace(workspace?.id);
   const links = useLinks(workspace?.id, { limit: 5 });
-  const error = account.error ?? workspaces.error ?? detail.error;
+  const error = account.error ?? activeWorkspace.error ?? detail.error;
 
-  if (account.isPending || workspaces.isPending) {
+  if (account.isPending || activeWorkspace.isPending) {
     return (
       <div className="space-y-4">
         <div className="h-9 w-64 animate-pulse rounded-lg bg-line" />

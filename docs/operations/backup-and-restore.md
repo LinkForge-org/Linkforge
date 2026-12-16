@@ -2,10 +2,10 @@
 
 ## Purpose and scope
 
-PostgreSQL is the source of truth for LinkForge: accounts, workspaces, links, click events, daily
-aggregates, audit logs, and abuse reports. Redis is a cache for redirects and rate-limit counters plus
-the BullMQ queue for click jobs. Losing Redis degrades performance and may drop in-flight analytics
-jobs, but it does not lose durable product records.
+PostgreSQL is the source of truth for LinkForge: accounts, workspaces, workspace memberships and
+invitations, links, click events, daily aggregates, audit logs, and abuse reports. Redis is a cache
+for redirects and rate-limit counters plus the BullMQ queue for click jobs. Losing Redis degrades
+performance and may drop in-flight analytics jobs, but it does not lose durable product records.
 
 Recommended initial objectives for staging and launch:
 
@@ -107,11 +107,13 @@ node infrastructure/scripts/security-smoke.mjs --api http://<api> --web http://<
 
 Then verify in the application or SQL:
 
-- Sign-in works for a known test account and workspace membership roles are intact.
+- Sign-in works for a known test account, workspace membership roles are intact, and pending or
+  accepted invitation statuses match expectations. Invitation rows contain only token hashes.
 - A known link resolves with the expected `302`, and disabled/expired links return `410`.
-- Workspace and link counts match expectations, and recent `click_events` / `link_daily_stats`
-  rows are present.
-- Recent `audit_logs` and `abuse_reports` rows are present with expected statuses.
+- Workspace/member counts and link counts match expectations, and recent `click_events` /
+  `link_daily_stats` rows are present.
+- Recent `audit_logs` (including `workspace_member.*` events) and `abuse_reports` rows are present
+  with expected statuses.
 - The platform default domain row exists (`domains.is_platform = true`, `is_default = true`).
 
 ### 4. Redis and worker considerations after restore
@@ -143,8 +145,9 @@ Record the following for each drill in the operations log:
 
 ## Security and retention
 
-- Backups contain personal data and credentials hashes. Encrypt at rest and in transit, restrict
-  access to the operations group, and audit downloads.
+- Backups contain personal data, account and invitation email addresses, credentials hashes, and
+  click metadata. Encrypt at rest and in transit, restrict access to the operations group, and audit
+  downloads.
 - Do not copy production dumps to developer laptops. Use isolated, access-controlled environments.
 - Delete expired backups according to retention policy and record deletion.
 - Test that the restored environment's secrets are rotated or separate from production before

@@ -1,5 +1,5 @@
 export type ExpressRateLimitPolicy = 'auth' | 'api' | 'redirect' | 'abuse';
-export type RateLimitPolicy = ExpressRateLimitPolicy | 'linkCreate';
+export type RateLimitPolicy = ExpressRateLimitPolicy | 'linkCreate' | 'memberInvite';
 
 export interface RateLimitDecision {
   policy: RateLimitPolicy;

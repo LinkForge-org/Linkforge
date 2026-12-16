@@ -67,6 +67,8 @@ async function bootstrap(): Promise<void> {
     .addTag('health')
     .addTag('auth')
     .addTag('workspaces')
+    .addTag('workspace-members')
+    .addTag('invitations')
     .addTag('links')
     .addTag('analytics')
     .addTag('redirects')

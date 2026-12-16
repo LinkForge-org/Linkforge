@@ -356,6 +356,70 @@ async function main(): Promise<void> {
     [workspaceIdA, userIdA, linkIdA],
   );
 
+  const invitationId = randomUUID();
+  const invitationTokenHash = 'b'.repeat(64);
+
+  await database.query(
+    `INSERT INTO "workspace_invitations"
+       ("id", "workspace_id", "email", "role", "invited_by_user_id", "token_hash", "expires_at")
+     VALUES ($1, $2, 'Invitee@Example.com', 'editor', $3, $4, now() + interval '7 days')`,
+    [invitationId, workspaceIdA, userIdA, invitationTokenHash],
+  );
+
+  await assert.rejects(
+    database.query(
+      `INSERT INTO "workspace_invitations"
+         ("workspace_id", "email", "role", "token_hash", "expires_at")
+       VALUES ($1, 'owner@example.com', 'owner', $2, now() + interval '7 days')`,
+      [workspaceIdA, 'c'.repeat(64)],
+    ),
+    /check constraint/i,
+  );
+
+  await assert.rejects(
+    database.query(
+      `INSERT INTO "workspace_invitations"
+         ("workspace_id", "email", "role", "token_hash", "expires_at")
+       VALUES ($1, 'invitee@example.com', 'viewer', $2, now() + interval '7 days')`,
+      [workspaceIdA, 'd'.repeat(64)],
+    ),
+    /unique constraint|duplicate key/i,
+  );
+
+  await assert.rejects(
+    database.query(
+      `INSERT INTO "workspace_invitations"
+         ("workspace_id", "email", "role", "token_hash", "expires_at")
+       VALUES ($1, 'other@example.com', 'viewer', $2, now() + interval '7 days')`,
+      [workspaceIdB, invitationTokenHash],
+    ),
+    /unique constraint|duplicate key/i,
+  );
+
+  await assert.rejects(
+    database.query(
+      `INSERT INTO "workspace_invitations"
+         ("workspace_id", "email", "role", "token_hash", "expires_at")
+       VALUES ($1, 'not-an-email', 'viewer', $2, now() + interval '7 days')`,
+      [workspaceIdA, 'e'.repeat(64)],
+    ),
+    /check constraint/i,
+  );
+
+  await database.query(
+    `UPDATE "workspace_invitations"
+       SET "accepted_at" = now(), "accepted_by_user_id" = $1
+     WHERE "id" = $2`,
+    [userIdB, invitationId],
+  );
+
+  await database.query(
+    `INSERT INTO "workspace_invitations"
+       ("workspace_id", "email", "role", "token_hash", "expires_at")
+     VALUES ($1, 'invitee@example.com', 'viewer', $2, now() + interval '7 days')`,
+    [workspaceIdA, 'f'.repeat(64)],
+  );
+
   await database.query(`DELETE FROM "workspaces" WHERE "id" = $1`, [workspaceIdA]);
 
   assert.equal(await count(database, 'workspaces'), 1);
@@ -369,6 +433,7 @@ async function main(): Promise<void> {
   assert.equal(await count(database, 'subscriptions'), 0);
   assert.equal(await count(database, 'abuse_reports'), 1);
   assert.equal(await count(database, 'audit_logs'), 1);
+  assert.equal(await count(database, 'workspace_invitations'), 0);
 
   const platformDomain = await database.query<{ workspace_id: string | null }>(
     `SELECT "workspace_id" FROM "domains" WHERE "id" = $1`,

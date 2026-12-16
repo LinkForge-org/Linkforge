@@ -21,6 +21,7 @@ interface PolicySettings {
   redirect: RateLimitSetting;
   abuse: RateLimitSetting;
   linkCreate: RateLimitSetting;
+  memberInvite: RateLimitSetting;
 }
 
 const FIXED_WINDOW_SCRIPT = `
@@ -63,6 +64,10 @@ export class RateLimitService implements OnModuleInit, OnApplicationShutdown {
       linkCreate: {
         limit: config.getOrThrow<number>('RATE_LIMIT_LINK_CREATE_PER_MINUTE'),
         windowSeconds: 60,
+      },
+      memberInvite: {
+        limit: config.getOrThrow<number>('RATE_LIMIT_INVITE_PER_10_MINUTES'),
+        windowSeconds: 600,
       },
     };
     this.redis = new Redis(config.getOrThrow<string>('REDIS_URL'), {

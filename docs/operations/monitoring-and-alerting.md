@@ -2,15 +2,15 @@
 
 ## Endpoints and signals
 
-| Signal               | Endpoint / source                                             | Expected behavior                                                                                                                                                        |
-| -------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Liveness             | `GET /v1/health/live` and `GET /v1/health`                    | `200` with `status: "ok"` while the API process is running. No dependency checks.                                                                                        |
-| Readiness            | `GET /v1/health/ready`                                        | `200` `status: "ready"` when PostgreSQL responds; `503` `status: "not_ready"` with `checks.database: "error"` otherwise.                                                 |
-| Prometheus metrics   | `GET /v1/metrics` with `Authorization: Bearer $METRICS_TOKEN` | `404` when `METRICS_TOKEN` is unset; `401` without a valid token; `200` Prometheus text when enabled.                                                                    |
-| Request logs         | API stdout/stderr                                             | Structured JSON `event: "http.request"` with `requestId`, `method`, `path`, `route`, `status`, `durationMs`. Health/metrics paths are quiet.                             |
-| Error logs           | API logs                                                      | `api.request.failed` for unhandled exceptions, `audit.write.failed`, `auth.workspace_provisioning_failed`, `rate_limit.redis_unavailable`, `redirect.cache.unavailable`. |
-| Worker logs          | Worker stdout/stderr                                          | Failed jobs log errors; verify queue failures and worker process health through your process manager or BullMQ tooling.                                                  |
-| PostgreSQL and Redis | Managed service metrics                                       | Connections, CPU, storage, replication lag, memory, evictions, persistence errors, disk.                                                                                 |
+| Signal               | Endpoint / source                                             | Expected behavior                                                                                                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Liveness             | `GET /v1/health/live` and `GET /v1/health`                    | `200` with `status: "ok"` while the API process is running. No dependency checks.                                                                                                                                                                   |
+| Readiness            | `GET /v1/health/ready`                                        | `200` `status: "ready"` when PostgreSQL responds; `503` `status: "not_ready"` with `checks.database: "error"` otherwise.                                                                                                                            |
+| Prometheus metrics   | `GET /v1/metrics` with `Authorization: Bearer $METRICS_TOKEN` | `404` when `METRICS_TOKEN` is unset; `401` without a valid token; `200` Prometheus text when enabled.                                                                                                                                               |
+| Request logs         | API stdout/stderr                                             | Structured JSON `event: "http.request"` with `requestId`, `method`, `path`, `route`, `status`, `durationMs`. Health/metrics paths are quiet.                                                                                                        |
+| Error logs           | API logs                                                      | `api.request.failed` for unhandled exceptions, `audit.write.failed`, `auth.workspace_provisioning_failed`, `auth.email.delivery_not_configured`, `workspace.invitation.email_failed`, `rate_limit.redis_unavailable`, `redirect.cache.unavailable`. |
+| Worker logs          | Worker stdout/stderr                                          | Failed jobs log errors; verify queue failures and worker process health through your process manager or BullMQ tooling.                                                                                                                             |
+| PostgreSQL and Redis | Managed service metrics                                       | Connections, CPU, storage, replication lag, memory, evictions, persistence errors, disk.                                                                                                                                                            |
 
 Metrics are process-local and reset on restart. Scrape multiple API replicas independently. Labels
 use a normalized route template (for example `/v1/workspaces/:workspaceId/links`) and `unmatched` for
@@ -46,6 +46,7 @@ Tune thresholds after the staging load test and initial traffic baseline.
 | Redirect 5xx / crash     | Redirect status 5xx or API liveness down                                                                                          | Critical | Verify DNS/proxy, API readiness, database fallback; consider cache behavior.                                  |
 | Redis unavailable        | Log event `rate_limit.redis_unavailable` or `redirect.cache.unavailable` repeated                                                 | High     | Check Redis service; redirects fall back to PostgreSQL and rate limiting falls back to in-memory per replica. |
 | Audit write failures     | Log event `audit.write.failed`                                                                                                    | High     | Check database health/privileges; investigate why inserts fail.                                               |
+| Email delivery missing   | Log event `auth.email.delivery_not_configured` (verification, password-reset, or workspace-invitation)                            | High     | Expected only until a transactional provider is configured; track as a launch blocker before public traffic.  |
 | Worker queue failed jobs | BullMQ failed count rising or worker process absent                                                                               | High     | Inspect worker logs/job errors; check Redis and database; restart worker.                                     |
 | Backup failure           | Backup job non-zero exit or missing `.sha256`                                                                                     | High     | Fix storage/client/credentials; run manual backup and verify restore path.                                    |
 | PostgreSQL capacity      | Connections > 80%, storage > 80%, disk growth abnormal                                                                            | High     | Scale/clean up, verify backups, investigate query/load change.                                                |
@@ -75,8 +76,12 @@ Example request log line:
 
 - Query strings are excluded from the logged `path`.
 - User IDs, emails, cookies, authorization headers, IP addresses, and request bodies are not logged
-  in request lines. Do not enable proxy access logs that store raw query strings or tokens without a
-  retention and access policy.
+  in request lines. Do not enable proxy access logs that store raw query strings, invitation tokens,
+  or session cookies without a retention and access policy; `/invitations/:token` paths are bearer
+  secrets in URLs and should be redacted or excluded from third-party access logs.
+- Invitation tokens appear in development logs only (`auth.email.workspace-invitation`); production
+  logs `auth.email.delivery_not_configured` without the token, and audit metadata contains no
+  tokens. Never log invitation acceptance URLs or tokens from production requests.
 - Every response includes `X-Request-ID` (an incoming value is reused only when 128 characters or
   fewer). Use this ID to correlate an API error with logs. If a request ID is supplied by a client,
   prefer correlating on both the request ID and the log timestamp/route.

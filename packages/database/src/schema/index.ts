@@ -9,5 +9,6 @@ export * from './enums';
 export * from './links';
 export * from './qr-codes';
 export * from './subscriptions';
+export * from './workspace-invitations';
 export * from './workspace-members';
 export * from './workspaces';

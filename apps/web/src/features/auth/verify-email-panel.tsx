@@ -8,18 +8,32 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { authClient } from '@/lib/auth-client';
+import { safeRedirectPath } from '@/lib/navigation';
 import { authErrorMessage } from './auth-errors';
+
+function verifiedCallbackPath(destination: string): string {
+  const params = new URLSearchParams({ verified: '1' });
+
+  if (destination !== '/dashboard') {
+    params.set('redirect', destination);
+  }
+
+  return `/verify-email?${params.toString()}`;
+}
 
 export function VerifyEmailPanel({
   initialEmail,
   verified,
   callbackError,
+  redirectTo,
 }: {
   initialEmail?: string;
   verified: boolean;
   callbackError?: string;
+  redirectTo?: string;
 }) {
   const router = useRouter();
+  const destination = safeRedirectPath(redirectTo);
   const [email, setEmail] = useState(initialEmail ?? '');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(callbackError ?? null);
@@ -32,7 +46,10 @@ export function VerifyEmailPanel({
     setPending(true);
 
     try {
-      const callbackURL = new URL('/verify-email?verified=1', window.location.origin).toString();
+      const callbackURL = new URL(
+        verifiedCallbackPath(destination),
+        window.location.origin,
+      ).toString();
       const result = await authClient.sendVerificationEmail({
         email,
         callbackURL,
@@ -52,18 +69,23 @@ export function VerifyEmailPanel({
   }
 
   if (verified) {
+    const signInHref =
+      destination === '/dashboard'
+        ? '/sign-in'
+        : `/sign-in?redirect=${encodeURIComponent(destination)}`;
+
     return (
       <div className="space-y-5">
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">Email verified</h1>
           <p className="text-sm leading-6 text-muted">
-            Your account is ready. Sign in to open your personal workspace.
+            Your account is ready. Sign in to continue.
           </p>
         </div>
 
         <Alert tone="success">Verification complete.</Alert>
 
-        <Button className="w-full" onClick={() => router.push('/sign-in')}>
+        <Button className="w-full" onClick={() => router.push(signInHref)}>
           Continue to sign in
         </Button>
       </div>

@@ -4,9 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { hasWorkspacePermission } from '@linkforge/contracts';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { useAccount, useWorkspaces } from '@/features/workspaces/queries';
+import { setActiveWorkspaceId } from '@/features/workspaces/active-workspace-store';
+import { useAccount, useSelectedWorkspaceId, useWorkspaces } from '@/features/workspaces/queries';
 import { authClient } from '@/lib/auth-client';
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
@@ -15,8 +16,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { data: session, isPending } = authClient.useSession();
   const workspaces = useWorkspaces(Boolean(session?.user));
+  const selectedWorkspaceId = useSelectedWorkspaceId();
   const account = useAccount(Boolean(session?.user));
   const [signingOut, setSigningOut] = useState(false);
+  const activeWorkspace =
+    workspaces.data?.find((workspace) => workspace.id === selectedWorkspaceId) ??
+    workspaces.data?.[0];
 
   useEffect(() => {
     if (!isPending && !session?.user) {
@@ -26,6 +31,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       router.replace(`/sign-in${query}`);
     }
   }, [isPending, pathname, router, session]);
+
+  useEffect(() => {
+    if (activeWorkspace && activeWorkspace.id !== selectedWorkspaceId) {
+      setActiveWorkspaceId(activeWorkspace.id);
+    }
+  }, [activeWorkspace, selectedWorkspaceId]);
 
   if (isPending || !session?.user) {
     return (
@@ -38,7 +49,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const activeWorkspace = workspaces.data?.[0];
+  const canManageMembers = activeWorkspace
+    ? hasWorkspacePermission(activeWorkspace.role, 'members:manage')
+    : false;
   const canReadAudit = activeWorkspace
     ? hasWorkspacePermission(activeWorkspace.role, 'audit:read')
     : false;
@@ -53,6 +66,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       router.replace('/sign-in');
     } finally {
       setSigningOut(false);
+    }
+  }
+
+  function handleWorkspaceChange(event: ChangeEvent<HTMLSelectElement>) {
+    setActiveWorkspaceId(event.target.value);
+
+    if (pathname !== '/dashboard') {
+      router.push('/dashboard');
     }
   }
 
@@ -87,6 +108,19 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               >
                 Links
               </Link>
+              {canManageMembers ? (
+                <Link
+                  href="/dashboard/members"
+                  aria-current={pathname.startsWith('/dashboard/members') ? 'page' : undefined}
+                  className={
+                    pathname.startsWith('/dashboard/members')
+                      ? 'rounded-md bg-ink/5 px-2.5 py-1.5 font-medium text-ink'
+                      : 'rounded-md px-2.5 py-1.5 font-medium text-muted transition hover:bg-ink/5 hover:text-ink'
+                  }
+                >
+                  Members
+                </Link>
+              ) : null}
               {canReadAudit ? (
                 <Link
                   href="/dashboard/audit"
@@ -117,7 +151,22 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3">
-            {activeWorkspace ? (
+            {workspaces.data && workspaces.data.length > 1 && activeWorkspace ? (
+              <label className="hidden sm:block">
+                <span className="sr-only">Active workspace</span>
+                <select
+                  value={activeWorkspace.id}
+                  onChange={handleWorkspaceChange}
+                  className="h-9 max-w-56 rounded-lg border border-line bg-panel px-2.5 text-xs text-ink transition focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+                >
+                  {workspaces.data.map((workspace) => (
+                    <option key={workspace.id} value={workspace.id}>
+                      {workspace.name} ({workspace.role})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : activeWorkspace ? (
               <div className="hidden rounded-full border border-line bg-canvas px-3 py-1 text-xs text-muted sm:block">
                 {activeWorkspace.name}
                 <span className="ml-2 font-semibold text-ink">{activeWorkspace.role}</span>

@@ -5,6 +5,13 @@ export const metadata: Metadata = {
   title: 'Create account',
 };
 
-export default function SignUpPage() {
-  return <SignUpForm />;
+export default async function SignUpPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirect?: string }>;
+}) {
+  const params = await searchParams;
+  const redirectTo = typeof params.redirect === 'string' ? params.redirect : undefined;
+
+  return <SignUpForm redirectTo={redirectTo} />;
 }

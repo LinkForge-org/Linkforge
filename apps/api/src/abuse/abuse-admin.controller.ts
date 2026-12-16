@@ -31,7 +31,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { PlatformAdminGuard } from '../auth/platform-admin.guard';
 import { SessionGuard } from '../auth/session.guard';
 import { getClientIp } from '../common/client-ip';
-import type { AbuseService } from './abuse.service';
+import { AbuseService } from './abuse.service';
 
 const reportIdSchema = z.uuid();
 

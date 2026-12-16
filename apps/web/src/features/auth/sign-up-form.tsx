@@ -8,10 +8,30 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { authClient } from '@/lib/auth-client';
+import { safeRedirectPath } from '@/lib/navigation';
 import { authErrorMessage } from './auth-errors';
 
-export function SignUpForm() {
+function verifyPath(email: string, destination: string, verified = false): string {
+  const params = new URLSearchParams();
+
+  if (verified) {
+    params.set('verified', '1');
+  } else {
+    params.set('email', email);
+  }
+
+  if (destination !== '/dashboard') {
+    params.set('redirect', destination);
+  }
+
+  const query = params.toString();
+
+  return query ? `/verify-email?${query}` : '/verify-email';
+}
+
+export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
   const router = useRouter();
+  const destination = safeRedirectPath(redirectTo);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -24,7 +44,10 @@ export function SignUpForm() {
     setPending(true);
 
     try {
-      const callbackURL = new URL('/verify-email?verified=1', window.location.origin).toString();
+      const callbackURL = new URL(
+        verifyPath(email, destination, true),
+        window.location.origin,
+      ).toString();
       const result = await authClient.signUp.email({
         name,
         email,
@@ -37,7 +60,7 @@ export function SignUpForm() {
         return;
       }
 
-      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+      router.push(verifyPath(email, destination));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to create your account.');
     } finally {

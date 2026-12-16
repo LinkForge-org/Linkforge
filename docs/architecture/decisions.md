@@ -74,9 +74,20 @@ Public abuse submissions may reference any URL, while matched LinkForge links ar
 
 Operational visibility is provided by database-backed readiness, structured request logs with normalized routes and request IDs, and optional bearer-token-protected Prometheus metrics; an unset `METRICS_TOKEN` disables the endpoint with `404`. Backups use PostgreSQL custom-format dumps with sibling SHA-256 verification and a guarded restore script rather than introducing a backup service dependency. Privacy, terms, acceptable-use, and report-abuse pages ship with the web app, but real support contact details, legal review, production email, and the staging launch checklist/runbook sign-off remain deployment gates.
 
+## ADR-015: Workspace collaboration is invitation-only with rank-protected membership
+
+Workspace collaboration remains inside the existing workspace boundary rather than introducing organization plugins or email-domain auto-join. Owners and admins manage invitations and members; invitable roles are `admin`, `editor`, and `viewer`. An actor's role must rank strictly above the role being assigned and above the target member's role. Owner membership is immutable, self role changes and self removal are blocked, and ownership transfer remains out of scope. Attempts outside these rules return explicit `403` errors without leaking members from other workspaces.
+
+Invitation URLs are bearer secrets. Tokens are 32 random bytes encoded as base64url; only their SHA-256 hashes are stored, and tokens are never written to audit metadata or production logs. Invitations expire after seven days. Pending invitations are unique per workspace and lowercased email address; expired pending invitations are revoked in the same transaction before a replacement is created. Database constraints enforce uniqueness and reference integrity, while the service maps conflicts to stable error codes. Expired, revoked, and already-accepted tokens return `410` or `409` as appropriate.
+
+Public preview by token returns only invitation context (workspace, inviter, invited email, role, status, expiry). Acceptance requires a verified session whose email matches the invitation, and the membership insert plus invitation acceptance update run transactionally. Repeated acceptance by the same user is idempotent only while that membership still exists, so removing a member permanently prevents an old accepted token from restoring access. Role changes, removals, invitations, revocations, and acceptances write `workspace_member.*` audit events without tokens.
+
+The web dashboard keeps the active workspace ID in local storage and resolves it against the user's accessible workspaces, showing a switcher when multiple workspaces exist. The invitation page preserves the invitation redirect through sign-in, sign-up, and email verification, supports switching accounts on email mismatch, and selects the joined workspace after acceptance. Invitation email delivery is best-effort until the deferred production email provider exists: development logs the accept URL, production logs `auth.email.delivery_not_configured` without the token, and the creating owner/admin receives the accept URL once to share directly.
+
 ## Deferred decisions for later phases
 
-- Production email transport and deliverability configuration.
+- Production email transport and deliverability configuration for verification, password reset, and workspace invitations.
+- Workspace ownership transfer workflow.
 - Privacy-preserving analytics fingerprint, daily salt rotation, event partitioning, and retention period.
 - Billing provider, plan quotas, and entitlement enforcement.
 - Custom-domain verification records and DNS provider integration.

@@ -11,6 +11,6 @@ import { SessionGuard } from './session.guard';
   imports: [WorkspaceProvisioningModule],
   controllers: [AuthController],
   providers: [AuthService, EmailService, PlatformAdminService, PlatformAdminGuard, SessionGuard],
-  exports: [AuthService, PlatformAdminGuard, PlatformAdminService, SessionGuard],
+  exports: [AuthService, EmailService, PlatformAdminGuard, PlatformAdminService, SessionGuard],
 })
 export class AuthModule {}

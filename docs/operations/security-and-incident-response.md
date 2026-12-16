@@ -5,9 +5,15 @@
 - **Authentication and tenancy:** Better Auth sessions require verified email before product API use.
   All workspace routes enforce membership and role permissions; cross-workspace lookups return
   `404` rather than revealing existence. Platform moderation routes require an allowlisted verified
-  admin email (`PLATFORM_ADMIN_EMAILS`) in addition to a session.
+  admin email (`PLATFORM_ADMIN_EMAILS`) in addition to a session. Workspace collaboration is
+  invitation-only: only owners/admins with `members:manage` can invite, revoke, change roles, or
+  remove members; actors must outrank the target or assigned role, owner membership is immutable,
+  and self role changes/removal are blocked. Invitation tokens are 32 random bytes stored only as
+  SHA-256 hashes, expire after seven days, and require a verified session with the matching email
+  to accept. Pending invitations are unique per workspace and lowercased email.
 - **Rate limiting:** Redis fixed-window counters protect auth routes (`/api/auth`), general API routes
-  (`/v1/*`), redirects (`/r/*`), public abuse submissions, and per-user link creation. Keys contain
+  (`/v1/*`), redirects (`/r/*`), public abuse submissions, per-user link creation, and per-user
+  workspace invitation creation (`RATE_LIMIT_INVITE_PER_10_MINUTES`, default 20 per 10 minutes). Keys contain
   only SHA-256 hashes of client identifiers. `429` responses include `Retry-After` and
   `RateLimit-*` headers. If Redis is unavailable, the API logs `rate_limit.redis_unavailable` and
   falls back to per-process in-memory counters.
@@ -21,10 +27,20 @@
   Swagger docs receive a documentation-compatible CSP. Redirect responses remain `Cache-Control:
 no-store`.
 - **Body size:** JSON and URL-encoded bodies are capped at 1 MB by Nest body parsing.
-- **Audit logging:** Link create/update/delete, workspace updates, abuse submissions, and abuse status
-  changes write to `audit_logs` with actor, resource, metadata, and an HMAC-SHA256 hash of the IP
-  address (`AUDIT_IP_HASH_SECRET`, falling back to `BETTER_AUTH_SECRET`). Workspace owners/admins
-  with `audit:read` can view workspace-scoped events at `/dashboard/audit`.
+- **Audit logging:** Link create/update/delete, workspace updates, workspace member invitations and
+  membership changes (`workspace_member.invited`, `workspace_member.invitation_accepted`,
+  `workspace_member.invitation_revoked`, `workspace_member.role_changed`,
+  `workspace_member.removed`), abuse submissions, and abuse status changes write to `audit_logs` with
+  actor, resource, metadata, and an HMAC-SHA256 hash of the IP address (`AUDIT_IP_HASH_SECRET`,
+  falling back to `BETTER_AUTH_SECRET`). Invitation tokens are never written to audit metadata or
+  production logs. Workspace owners/admins with `audit:read` can view workspace-scoped events at
+  `/dashboard/audit`.
+- **Workspace invitations:** Invitation links are bearer secrets and grant the ability to join a
+  workspace only after an authenticated, verified account with the matching email accepts. Only a
+  SHA-256 hash of the 32-byte token is stored. The public preview at `GET /v1/invitations/:token`
+  returns limited invitation metadata (workspace name, inviter, invited email, role, status, and
+  expiry). An accepted token is idempotent only while that member remains in the workspace, so
+  removing a member prevents an old link from restoring access.
 - **Abuse reporting and moderation:** Public submissions at `POST /v1/abuse-reports` and
   `/report-abuse` validate URLs and reasons, associate matching LinkForge short links with their
   workspace/link IDs, and are rate limited. Platform admins review a cursor-paginated queue in
@@ -72,12 +88,23 @@ values from source history and CI artifacts; assume any committed credential is 
    incident process below and engage legal/trust-and-safety ownership. Do not attempt to contact
    reporters directly unless authorized.
 
+### Workspace invitation token exposure
+
+Treat an invitation URL as a shared secret. If a pending invitation link is exposed, an owner/admin
+must revoke it at `/dashboard/members` and create a replacement; the old token returns `410` after
+revocation. If an invitation was accepted by the wrong account despite email matching controls,
+remove that member from the workspace immediately and review `workspace_member.*` audit events.
+Removing the member also invalidates reuse of that accepted token. Do not paste invitation tokens
+into tickets, public channels, or incident reports; reference the invitation ID and workspace
+instead. Share replacement URLs through the same secure channel used for the invitee's email.
+
 ### Account-level abuse
 
-Repeated malicious link creation is throttled per user and also appears in workspace audit logs.
-Platform administrators cannot currently suspend accounts from the moderation UI; disable
-compromised sessions/credentials through the auth/admin process, revoke access, and preserve
-evidence. Document the decision and follow up with an operational tooling improvement.
+Repeated malicious link creation or invitation creation is throttled per user (`RATE_LIMIT_LINK_CREATE_PER_MINUTE` and `RATE_LIMIT_INVITE_PER_10_MINUTES`)
+and also appears in workspace audit logs. Platform administrators cannot currently suspend accounts
+from the moderation UI; disable compromised sessions/credentials through the auth/admin process,
+revoke access, and preserve evidence. Document the decision and follow up with an operational
+tooling improvement.
 
 ## Incident response process
 
@@ -136,11 +163,13 @@ evidence. Document the decision and follow up with an operational tooling improv
 --concurrency <c>` against staging with a dedicated test link and record results against the launch
   target. Do not point load tests at production without approval.
 - Rate-limit verification: on staging, temporarily lower a threshold (for example
-  `RATE_LIMIT_API_PER_MINUTE=3`), confirm `429` with `Retry-After` and `RateLimit-*` headers, then
-  restore the production value and rolling restart.
+  `RATE_LIMIT_API_PER_MINUTE=3` or `RATE_LIMIT_INVITE_PER_10_MINUTES=2`), confirm `429` with
+  `Retry-After` and `RateLimit-*` headers, then restore the production value and rolling restart.
 - Review authorization tests for new workspace routes: cross-workspace access must return `404`;
-  insufficient roles must return `403` without leaking data; admin routes must require both session
-  and platform admin allowlist.
+  insufficient roles must return `403` without leaking data; integration tests must cover editor
+  and viewer denial on invitation/member management, role-rank limits, immutable ownership, and
+  self-change/self-removal protection; admin routes must require both session and platform admin
+  allowlist.
 - Before adding file uploads, outbound webhooks, HTML rendering of user content, or account deletion,
   add threat modeling and abuse controls for those features first.
 
@@ -148,7 +177,9 @@ evidence. Document the decision and follow up with an operational tooling improv
 
 - Legal pages and support contact require real company details/inbox configuration before public
   launch; check `/privacy`, `/terms`, `/acceptable-use`, `/report-abuse`, and the footer.
-- Production email delivery is still deferred (development logs verification/reset links). Configure a
+- Production email delivery is still deferred: development logs verification, password-reset, and
+  workspace invitation links, while production logs `auth.email.delivery_not_configured` without
+  tokens and invitation creators must share the returned accept URL manually. Configure a
   transactional email provider and authenticate SPF/DKIM/DMARC before launch.
 - Analytics event retention/partitioning and unique-visitor hashing remain deferred; define retention
   and privacy review before storing longer-term raw events.

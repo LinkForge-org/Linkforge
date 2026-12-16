@@ -36,6 +36,7 @@ const envSchema = z.object({
   RATE_LIMIT_REDIRECT_PER_MINUTE: z.coerce.number().int().positive().max(100000).default(1200),
   RATE_LIMIT_LINK_CREATE_PER_MINUTE: z.coerce.number().int().positive().max(1000).default(30),
   RATE_LIMIT_ABUSE_PER_10_MINUTES: z.coerce.number().int().positive().max(1000).default(10),
+  RATE_LIMIT_INVITE_PER_10_MINUTES: z.coerce.number().int().positive().max(1000).default(20),
   PLATFORM_ADMIN_EMAILS: z
     .string()
     .trim()

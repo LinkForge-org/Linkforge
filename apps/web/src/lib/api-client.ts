@@ -2,6 +2,7 @@ import {
   abuseReportListPageSchema,
   abuseReportReceiptSchema,
   abuseReportSchema,
+  acceptWorkspaceInvitationResultSchema,
   accountSchema,
   apiErrorEnvelopeSchema,
   apiResponseSchema,
@@ -12,16 +13,24 @@ import {
   linkSummarySchema,
   workspaceAnalyticsSchema,
   workspaceDetailSchema,
+  workspaceInvitationCreatedSchema,
+  workspaceInvitationPreviewSchema,
+  workspaceInvitationRevocationResultSchema,
+  workspaceInvitationSchema,
+  workspaceMemberRemovalResultSchema,
+  workspaceMemberSchema,
   workspaceSummarySchema,
   type AbuseReport,
   type AbuseReportListPage,
   type AbuseReportReceipt,
   type AbuseReportStatus,
+  type AcceptWorkspaceInvitationResult,
   type Account,
   type AnalyticsRangeDays,
   type AuditLogListPage,
   type CreateAbuseReportInput,
   type CreateLinkInput,
+  type CreateWorkspaceInvitationInput,
   type DeleteLinkResult,
   type LinkAnalytics,
   type LinkListPage,
@@ -30,8 +39,15 @@ import {
   type UpdateAbuseReportInput,
   type UpdateLinkInput,
   type UpdateWorkspaceInput,
+  type UpdateWorkspaceMemberInput,
   type WorkspaceAnalytics,
   type WorkspaceDetail,
+  type WorkspaceInvitation,
+  type WorkspaceInvitationCreated,
+  type WorkspaceInvitationPreview,
+  type WorkspaceInvitationRevocationResult,
+  type WorkspaceMember,
+  type WorkspaceMemberRemovalResult,
   type WorkspaceSummary,
 } from '@linkforge/contracts';
 import { z, type ZodType } from 'zod';
@@ -137,6 +153,79 @@ export function updateWorkspace(
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+}
+
+export function getWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]> {
+  return apiRequest(`/workspaces/${workspaceId}/members`, z.array(workspaceMemberSchema));
+}
+
+export function getWorkspaceInvitations(workspaceId: string): Promise<WorkspaceInvitation[]> {
+  return apiRequest(`/workspaces/${workspaceId}/invitations`, z.array(workspaceInvitationSchema));
+}
+
+export function createWorkspaceInvitation(
+  workspaceId: string,
+  input: CreateWorkspaceInvitationInput,
+): Promise<WorkspaceInvitationCreated> {
+  return apiRequest(`/workspaces/${workspaceId}/invitations`, workspaceInvitationCreatedSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function revokeWorkspaceInvitation(
+  workspaceId: string,
+  invitationId: string,
+): Promise<WorkspaceInvitationRevocationResult> {
+  return apiRequest(
+    `/workspaces/${workspaceId}/invitations/${invitationId}`,
+    workspaceInvitationRevocationResultSchema,
+    {
+      method: 'DELETE',
+    },
+  );
+}
+
+export function updateWorkspaceMember(
+  workspaceId: string,
+  userId: string,
+  input: UpdateWorkspaceMemberInput,
+): Promise<WorkspaceMember> {
+  return apiRequest(
+    `/workspaces/${workspaceId}/members/${encodeURIComponent(userId)}`,
+    workspaceMemberSchema,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function removeWorkspaceMember(
+  workspaceId: string,
+  userId: string,
+): Promise<WorkspaceMemberRemovalResult> {
+  return apiRequest(
+    `/workspaces/${workspaceId}/members/${encodeURIComponent(userId)}`,
+    workspaceMemberRemovalResultSchema,
+    {
+      method: 'DELETE',
+    },
+  );
+}
+
+export function getWorkspaceInvitationPreview(token: string): Promise<WorkspaceInvitationPreview> {
+  return apiRequest(`/invitations/${encodeURIComponent(token)}`, workspaceInvitationPreviewSchema);
+}
+
+export function acceptWorkspaceInvitation(token: string): Promise<AcceptWorkspaceInvitationResult> {
+  return apiRequest(
+    `/invitations/${encodeURIComponent(token)}/accept`,
+    acceptWorkspaceInvitationResultSchema,
+    {
+      method: 'POST',
+    },
+  );
 }
 
 export interface LinkListFilters {
