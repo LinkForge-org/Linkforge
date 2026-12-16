@@ -23,8 +23,10 @@ export class AuthService {
       baseURL: config.getOrThrow<string>('BETTER_AUTH_URL'),
       trustedOrigins: [config.getOrThrow<string>('WEB_ORIGIN')],
       requireEmailVerification: true,
-      sendVerificationEmail: (payload) => email.sendVerificationEmail(payload),
-      sendResetPassword: (payload) => email.sendPasswordResetEmail(payload),
+      sendVerificationEmail: (payload) =>
+        this.deliverAuthEmail(() => email.sendVerificationEmail(payload)),
+      sendResetPassword: (payload) =>
+        this.deliverAuthEmail(() => email.sendPasswordResetEmail(payload)),
       onUserCreated: async (user) => {
         try {
           await provisioning.ensurePersonalWorkspace(user);
@@ -39,6 +41,14 @@ export class AuthService {
         }
       },
     });
+  }
+
+  private async deliverAuthEmail(deliver: () => Promise<void>): Promise<void> {
+    try {
+      await deliver();
+    } catch {
+      return;
+    }
   }
 
   getSession(headers: IncomingHttpHeaders) {

@@ -41,6 +41,13 @@ no-store`.
   returns limited invitation metadata (workspace name, inviter, invited email, role, status, and
   expiry). An accepted token is idempotent only while that member remains in the workspace, so
   removing a member prevents an old link from restoring access.
+- **Transactional email:** Verification, password-reset, and workspace invitations send through
+  Resend when `EMAIL_PROVIDER=resend`; production startup requires that mode with `RESEND_API_KEY`
+  and a valid `EMAIL_FROM`. HTML templates escape user-controlled names, workspace names, and URL
+  attributes and include plain-text alternatives. The API key is used only in the Resend
+  Authorization header. Production delivery logs omit tokens, action URLs, API keys, recipient
+  addresses, and provider response bodies. Auth email failures are logged without failing generic
+  responses; invitation delivery failures are logged without blocking invitation creation.
 - **Abuse reporting and moderation:** Public submissions at `POST /v1/abuse-reports` and
   `/report-abuse` validate URLs and reasons, associate matching LinkForge short links with their
   workspace/link IDs, and are rate limited. Platform admins review a cursor-paginated queue in
@@ -56,14 +63,15 @@ no-store`.
 Store all secrets in the deployment secret manager; never in git, CI logs, client bundles, or backup
 dumps. `NEXT_PUBLIC_*` values are public.
 
-| Secret                  | Use                                 | Rotation impact                                                                                                          |
-| ----------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `BETTER_AUTH_SECRET`    | Better Auth signing/encryption      | Rotating invalidates active sessions; coordinate with a sign-in maintenance notice.                                      |
-| `AUDIT_IP_HASH_SECRET`  | HMAC key for audit `ip_hash`        | New events use the new key; old and new hashes do not correlate. Keep the old key documented if correlation is required. |
-| `METRICS_TOKEN`         | Bearer token for `/v1/metrics`      | Update secret and scraper together; restart API replicas.                                                                |
-| `DATABASE_URL` password | PostgreSQL access                   | Rotate in database and secret manager, rolling restart API/worker.                                                       |
-| `REDIS_URL` password    | Redis access                        | Rotate in Redis/secret manager, rolling restart API/worker.                                                              |
-| `PLATFORM_ADMIN_EMAILS` | Moderation allowlist (not a secret) | Update config and rolling restart API; verify `/v1/me` `isPlatformAdmin` for admins.                                     |
+| Secret                  | Use                                 | Rotation impact                                                                                                              |
+| ----------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`    | Better Auth signing/encryption      | Rotating invalidates active sessions; coordinate with a sign-in maintenance notice.                                          |
+| `AUDIT_IP_HASH_SECRET`  | HMAC key for audit `ip_hash`        | New events use the new key; old and new hashes do not correlate. Keep the old key documented if correlation is required.     |
+| `METRICS_TOKEN`         | Bearer token for `/v1/metrics`      | Update secret and scraper together; restart API replicas.                                                                    |
+| `RESEND_API_KEY`        | Resend transactional email API key  | Revoke in Resend, update the secret manager, and rolling restart API. Messages already accepted by Resend may still deliver. |
+| `DATABASE_URL` password | PostgreSQL access                   | Rotate in database and secret manager, rolling restart API/worker.                                                           |
+| `REDIS_URL` password    | Redis access                        | Rotate in Redis/secret manager, rolling restart API/worker.                                                                  |
+| `PLATFORM_ADMIN_EMAILS` | Moderation allowlist (not a secret) | Update config and rolling restart API; verify `/v1/me` `isPlatformAdmin` for admins.                                         |
 
 If a secret is suspected compromised, rotate first, then investigate access logs. Remove leaked
 values from source history and CI artifacts; assume any committed credential is public.
@@ -120,7 +128,7 @@ tooling improvement.
 - **Compromised session/account:** rotate affected credentials, invalidate sessions (rotate
   `BETTER_AUTH_SECRET` only as a last resort because it signs out all users), remove admin allowlist
   entries, and disable abusive workspace links.
-- **Leaked API/database/Redis/metrics secret:** rotate the specific secret, redeploy, revoke old
+- **Leaked API/Resend/database/Redis/metrics secret:** rotate the specific secret, redeploy, revoke old
   credentials, and review access logs for the exposure window.
 - **Malicious redirects/abuse campaign:** disable links, preserve analytics/audit evidence, tighten
   rate limits temporarily through configuration, and consider blocking the source at the proxy.
@@ -177,10 +185,10 @@ tooling improvement.
 
 - Legal pages and support contact require real company details/inbox configuration before public
   launch; check `/privacy`, `/terms`, `/acceptable-use`, `/report-abuse`, and the footer.
-- Production email delivery is still deferred: development logs verification, password-reset, and
-  workspace invitation links, while production logs `auth.email.delivery_not_configured` without
-  tokens and invitation creators must share the returned accept URL manually. Configure a
-  transactional email provider and authenticate SPF/DKIM/DMARC before launch.
+- Production email delivery requires Resend account provisioning, a sending domain verified with
+  SPF/DKIM/DMARC, an approved sender and monitored `EMAIL_REPLY_TO` inbox, and secret-manager
+  configuration. Templates are English-only; bounce/complaint webhooks, localization, and automatic
+  delivery retries are not implemented.
 - Analytics event retention/partitioning and unique-visitor hashing remain deferred; define retention
   and privacy review before storing longer-term raw events.
 - Moderation does not yet auto-suspend accounts or links, and there is no platform-wide admin audit

@@ -19,6 +19,10 @@ Record the environment, date, and approver for each checked item in the deployme
 - [ ] `METRICS_TOKEN` is a random value of at least 16 characters and is shared only with the
       metrics scraper.
 - [ ] `PLATFORM_ADMIN_EMAILS` contains the verified work emails of the minimum moderation operators.
+- [ ] `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` is stored only in the deployment secret manager,
+      `EMAIL_FROM` uses a domain verified in Resend (SPF, DKIM, and DMARC configured), and
+      `EMAIL_REPLY_TO` points to a monitored inbox. `EMAIL_DELIVERY_TIMEOUT_MS` is within
+      1000-30000 ms (default 10000).
 - [ ] `TRUST_PROXY` is `false` unless the API is reachable only through a trusted reverse proxy that
       overwrites `X-Forwarded-For`.
 - [ ] `NEXT_PUBLIC_SUPPORT_EMAIL` points to a monitored support/privacy inbox; no
@@ -103,10 +107,13 @@ Record the environment, date, and approver for each checked item in the deployme
 - [ ] `POST /v1/workspaces/:workspaceId/invitations` enforces
       `RATE_LIMIT_INVITE_PER_10_MINUTES` and returns `429` with `Retry-After` at the threshold.
       Invitation creation returns an accept URL once to the privileged creator.
-- [ ] Before public traffic, configure a transactional email provider for verification,
-      password-reset, and workspace invitation messages and verify SPF/DKIM/DMARC. Until then,
-      production logs `auth.email.delivery_not_configured` without tokens and owners/admins must
-      share the returned accept URL manually through an approved channel.
+- [ ] Verification, password-reset, and invitation emails send through Resend from the verified
+      domain with HTML and plain-text alternatives; check inbox placement and SPF/DKIM/DMARC.
+      Delivery failures log `auth.email.delivery_failed` with kind, provider, status, and safe error
+      codes but no tokens, API keys, action URLs, recipient addresses, or provider response bodies.
+- [ ] Resend delivery failure does not block workspace invitation creation or change generic
+      verification/password-reset responses; invitation creators still receive the accept URL and
+      see `workspace.invitation.email_failed` when delivery fails.
 - [ ] `workspace_member.invited`, `workspace_member.invitation_accepted`,
       `workspace_member.invitation_revoked`, `workspace_member.role_changed`, and
       `workspace_member.removed` audit events are visible to owners/admins and contain no
@@ -143,8 +150,9 @@ Record the environment, date, and approver for each checked item in the deployme
 ## 8. Rollout and rollback
 
 - [ ] Deploy API/worker/web from a tagged commit with migration compatibility reviewed.
-- [ ] Smoke checks pass after rollout: sign-in, link creation, redirect, analytics (allow worker
-      processing time), workspace invitation/acceptance and member management, abuse report
+- [ ] Smoke checks pass after rollout: sign-in, transactional email delivery (verification,
+      password reset, invitation), link creation, redirect, analytics (allow worker processing
+      time), workspace invitation/acceptance and member management, abuse report
       submission/moderation, and audit log visibility.
 - [ ] Rollback path is documented: deploy the previous application image/tag; database migrations are
       forward-only unless a tested down migration exists. Restore from backup only as a last resort.

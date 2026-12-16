@@ -44,7 +44,7 @@ Email/password registration requires email verification before product API acces
 
 Personal workspace provisioning runs after Better Auth creates a user and is also re-ensured when the user lists workspaces. The operation is transactional and relies on the partial unique index on `workspaces(created_by_user_id) WHERE is_personal` to make concurrent provisioning idempotent. A provisioned workspace receives an owner membership, a free subscription, and an active status.
 
-Development logs verification and reset links because no production email provider is configured. Production delivery remains a deferred operational decision.
+Development logs verification and reset links by default; production requires Resend delivery configuration (ADR-016).
 
 ## ADR-011: Editors manage every link in their workspace
 
@@ -72,7 +72,7 @@ M6 adds layered controls without changing the core tenancy, redirect, or analyti
 
 Public abuse submissions may reference any URL, while matched LinkForge links are associated by hostname and short code. Moderation records status and required closing notes but does not automatically disable links; containment remains an explicit action in the owning workspace, preserving the workspace authority boundary and its audit trail. Workspace owners and admins receive `audit:read` for audited link, workspace, and matched-abuse events. Audit IP hashes use HMAC-SHA256 with optional `AUDIT_IP_HASH_SECRET` (falling back to `BETTER_AUTH_SECRET`), and moderation resolution notes stay on the admin-only report rather than entering workspace-visible audit metadata.
 
-Operational visibility is provided by database-backed readiness, structured request logs with normalized routes and request IDs, and optional bearer-token-protected Prometheus metrics; an unset `METRICS_TOKEN` disables the endpoint with `404`. Backups use PostgreSQL custom-format dumps with sibling SHA-256 verification and a guarded restore script rather than introducing a backup service dependency. Privacy, terms, acceptable-use, and report-abuse pages ship with the web app, but real support contact details, legal review, production email, and the staging launch checklist/runbook sign-off remain deployment gates.
+Operational visibility is provided by database-backed readiness, structured request logs with normalized routes and request IDs, and optional bearer-token-protected Prometheus metrics; an unset `METRICS_TOKEN` disables the endpoint with `404`. Backups use PostgreSQL custom-format dumps with sibling SHA-256 verification and a guarded restore script rather than introducing a backup service dependency. Privacy, terms, acceptable-use, and report-abuse pages ship with the web app, but real support contact details, legal review, Resend account/domain verification, and the staging launch checklist/runbook sign-off remain deployment gates.
 
 ## ADR-015: Workspace collaboration is invitation-only with rank-protected membership
 
@@ -82,11 +82,21 @@ Invitation URLs are bearer secrets. Tokens are 32 random bytes encoded as base64
 
 Public preview by token returns only invitation context (workspace, inviter, invited email, role, status, expiry). Acceptance requires a verified session whose email matches the invitation, and the membership insert plus invitation acceptance update run transactionally. Repeated acceptance by the same user is idempotent only while that membership still exists, so removing a member permanently prevents an old accepted token from restoring access. Role changes, removals, invitations, revocations, and acceptances write `workspace_member.*` audit events without tokens.
 
-The web dashboard keeps the active workspace ID in local storage and resolves it against the user's accessible workspaces, showing a switcher when multiple workspaces exist. The invitation page preserves the invitation redirect through sign-in, sign-up, and email verification, supports switching accounts on email mismatch, and selects the joined workspace after acceptance. Invitation email delivery is best-effort until the deferred production email provider exists: development logs the accept URL, production logs `auth.email.delivery_not_configured` without the token, and the creating owner/admin receives the accept URL once to share directly.
+The web dashboard keeps the active workspace ID in local storage and resolves it against the user's accessible workspaces, showing a switcher when multiple workspaces exist. The invitation page preserves the invitation redirect through sign-in, sign-up, and email verification, supports switching accounts on email mismatch, and selects the joined workspace after acceptance. Invitation email delivery uses the shared transport in ADR-016 and stays best-effort: delivery failure is logged and does not fail invitation creation, and the creating owner/admin still receives the accept URL once to share directly.
+
+## ADR-016: Transactional email uses Resend with explicit production configuration
+
+Resend is the transactional email provider for verification, password reset, and workspace invitations. The API calls the Resend HTTPS REST endpoint from Node 24's native `fetch` rather than adding an SDK dependency. Development defaults to `EMAIL_PROVIDER=log`, which prints action links to the API log. `EMAIL_PROVIDER=resend` requires `RESEND_API_KEY` and `EMAIL_FROM`; production startup rejects any other provider configuration so a deployment cannot silently run without email delivery. `EMAIL_FROM` validates a bare address or `Display Name <address>`, `EMAIL_REPLY_TO` is optional, and `EMAIL_DELIVERY_TIMEOUT_MS` bounds outbound requests (default 10000, range 1000-30000).
+
+Templates live in the API and always produce HTML plus plain text. User-controlled names, workspace names, and URL attributes are HTML-escaped, whitespace/control characters are collapsed in display names and subjects, and role/expiry values come from validated invitation data. The transport sends one POST per message, uses the API key only in the Authorization header, and does not retry automatically, avoiding duplicate emails when a provider response is ambiguous.
+
+Production logs never include action URLs, invitation tokens, API keys, recipient addresses, or provider response bodies. Successful sends log `auth.email.delivered` with kind, provider, and safe message ID. Failures log `auth.email.delivery_failed` with kind, provider, normalized code, HTTP status, and safe provider error name. Auth email failures are swallowed after structured logging so verification and password-reset endpoints keep generic responses. Invitation creation catches delivery failure, logs `workspace.invitation.email_failed`, and still returns the created invitation and `acceptUrl`.
+
+Resend account provisioning, SPF/DKIM/DMARC authentication for the sending domain, approved sender/reply-to inboxes, secret storage/rotation, and deliverability monitoring remain operational launch requirements.
 
 ## Deferred decisions for later phases
 
-- Production email transport and deliverability configuration for verification, password reset, and workspace invitations.
+- Email template localization/branding, bounce/complaint webhooks, and automatic delivery retries.
 - Workspace ownership transfer workflow.
 - Privacy-preserving analytics fingerprint, daily salt rotation, event partitioning, and retention period.
 - Billing provider, plan quotas, and entitlement enforcement.
