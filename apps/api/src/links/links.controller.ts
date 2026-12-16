@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -21,7 +22,9 @@ import {
   ApiParam,
   ApiQuery,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
 import {
   createLinkSchema,
   linkListQuerySchema,
@@ -33,9 +36,12 @@ import {
   type UpdateLinkInput,
 } from '@linkforge/contracts';
 import { z } from 'zod';
+import { AuditService } from '../audit/audit.service';
 import type { AuthenticatedUser, WorkspaceContext } from '../auth/auth.types';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { SessionGuard } from '../auth/session.guard';
+import { getClientIp } from '../common/client-ip';
+import { LinkCreationThrottleGuard } from '../rate-limit/link-creation-throttle.guard';
 import { CurrentWorkspace } from '../workspaces/current-workspace.decorator';
 import { RequireWorkspacePermission } from '../workspaces/workspace-permission.decorator';
 import { WorkspaceAccessGuard } from '../workspaces/workspace-access.guard';
@@ -59,7 +65,10 @@ function requireLinkId(value: string): string {
 @Controller('workspaces/:workspaceId/links')
 @UseGuards(SessionGuard, WorkspaceAccessGuard)
 export class LinksController {
-  constructor(private readonly links: LinksService) {}
+  constructor(
+    private readonly links: LinksService,
+    private readonly audit: AuditService,
+  ) {}
 
   @Get()
   @RequireWorkspacePermission('links:read')
@@ -82,21 +91,37 @@ export class LinksController {
   }
 
   @Post()
+  @UseGuards(LinkCreationThrottleGuard)
   @RequireWorkspacePermission('links:create')
   @ApiOperation({ summary: 'Create a short link' })
   @ApiParam({ name: 'workspaceId', description: 'Workspace UUID' })
   @ApiBody({ description: 'Destination and optional link settings', required: true })
   @ApiCreatedResponse({ description: 'Created link' })
+  @ApiTooManyRequestsResponse({ description: 'Per-user link creation throttle reached' })
   async create(
     @CurrentUser() user: AuthenticatedUser,
     @CurrentWorkspace() workspace: WorkspaceContext,
     @Body() body: unknown,
+    @Req() request: Request,
   ): Promise<{ data: LinkSummary }> {
     const input: CreateLinkInput = createLinkSchema.parse(body);
+    const created = await this.links.create(workspace.workspaceId, user.id, input);
 
-    return {
-      data: await this.links.create(workspace.workspaceId, user.id, input),
-    };
+    await this.audit.record({
+      workspaceId: workspace.workspaceId,
+      actorUserId: user.id,
+      action: 'link.created',
+      resourceType: 'link',
+      resourceId: created.id,
+      metadata: {
+        shortCode: created.shortCode,
+        hasExpiry: created.expiresAt !== null,
+        hasClickLimit: created.maxClicks !== null,
+      },
+      ipAddress: getClientIp(request),
+    });
+
+    return { data: created };
   }
 
   @Get(':linkId')
@@ -122,15 +147,29 @@ export class LinksController {
   @ApiBody({ description: 'Fields to update', required: true })
   @ApiOkResponse({ description: 'Updated link' })
   async update(
+    @CurrentUser() user: AuthenticatedUser,
     @CurrentWorkspace() workspace: WorkspaceContext,
     @Param('linkId') rawLinkId: string,
     @Body() body: unknown,
+    @Req() request: Request,
   ): Promise<{ data: LinkSummary }> {
+    const linkId = requireLinkId(rawLinkId);
     const input: UpdateLinkInput = updateLinkSchema.parse(body);
+    const updated = await this.links.update(workspace.workspaceId, linkId, input);
 
-    return {
-      data: await this.links.update(workspace.workspaceId, requireLinkId(rawLinkId), input),
-    };
+    await this.audit.record({
+      workspaceId: workspace.workspaceId,
+      actorUserId: user.id,
+      action: 'link.updated',
+      resourceType: 'link',
+      resourceId: linkId,
+      metadata: {
+        fields: Object.keys(input).sort(),
+      },
+      ipAddress: getClientIp(request),
+    });
+
+    return { data: updated };
   }
 
   @Delete(':linkId')
@@ -141,11 +180,23 @@ export class LinksController {
   @ApiParam({ name: 'linkId', description: 'Link UUID' })
   @ApiOkResponse({ description: 'Deleted link ID' })
   async remove(
+    @CurrentUser() user: AuthenticatedUser,
     @CurrentWorkspace() workspace: WorkspaceContext,
     @Param('linkId') rawLinkId: string,
+    @Req() request: Request,
   ): Promise<{ data: DeleteLinkResult }> {
-    return {
-      data: await this.links.remove(workspace.workspaceId, requireLinkId(rawLinkId)),
-    };
+    const linkId = requireLinkId(rawLinkId);
+    const deleted = await this.links.remove(workspace.workspaceId, linkId);
+
+    await this.audit.record({
+      workspaceId: workspace.workspaceId,
+      actorUserId: user.id,
+      action: 'link.deleted',
+      resourceType: 'link',
+      resourceId: linkId,
+      ipAddress: getClientIp(request),
+    });
+
+    return { data: deleted };
   }
 }

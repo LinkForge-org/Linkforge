@@ -6,10 +6,11 @@ import { getAccount, getWorkspace, getWorkspaces } from '@/lib/api-client';
 export const accountQueryKey = ['account'] as const;
 export const workspacesQueryKey = ['workspaces'] as const;
 
-export function useAccount() {
+export function useAccount(enabled = true) {
   return useQuery({
     queryKey: accountQueryKey,
     queryFn: getAccount,
+    enabled,
   });
 }
 

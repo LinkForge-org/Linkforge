@@ -35,7 +35,18 @@ export const healthStatusSchema = z.object({
   timestamp: z.string().min(1),
 });
 
+export const readinessStatusSchema = z.object({
+  status: z.enum(['ready', 'not_ready']),
+  service: z.string().min(1),
+  version: z.string().min(1),
+  timestamp: z.string().min(1),
+  checks: z.object({
+    database: z.enum(['ok', 'error']),
+  }),
+});
+
 export type ApiError = z.infer<typeof apiErrorSchema>;
 export type ApiErrorEnvelope = z.infer<typeof apiErrorEnvelopeSchema>;
 export type CursorPaginationQuery = z.infer<typeof cursorPaginationQuerySchema>;
 export type HealthStatus = z.infer<typeof healthStatusSchema>;
+export type ReadinessStatus = z.infer<typeof readinessStatusSchema>;

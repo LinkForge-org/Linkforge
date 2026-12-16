@@ -21,7 +21,9 @@ export class RedirectsController {
   async redirect(
     @Param('shortCode') shortCode: string,
     @Headers('host') host: string | undefined,
+    @Headers('referer') referrer: string | undefined,
+    @Headers('user-agent') userAgent: string | undefined,
   ): Promise<RedirectTarget> {
-    return this.redirects.resolve(host, shortCode);
+    return this.redirects.resolve(host, shortCode, { referrer, userAgent });
   }
 }

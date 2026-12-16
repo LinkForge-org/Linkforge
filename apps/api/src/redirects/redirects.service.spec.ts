@@ -1,20 +1,24 @@
 import { GoneException, HttpException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, jest } from '@jest/globals';
+import type { AnalyticsQueueService } from '../analytics/analytics.queue';
 import type { RedirectCacheService } from './redirect-cache.service';
 import type { CachedRedirect, RedirectRecord } from './redirect.types';
 import type { RedirectsRepository } from './redirects.repository';
 import { RedirectsService } from './redirects.service';
 
 const linkId = '11111111-1111-4111-8111-111111111111';
+const workspaceId = '22222222-2222-4222-8222-222222222222';
 
 function record(overrides: Partial<RedirectRecord> = {}): RedirectRecord {
   return {
     id: linkId,
+    workspaceId,
     destinationUrl: 'https://example.com/destination',
     status: 'active',
     expiresAt: null,
     maxClicks: null,
     passwordProtected: false,
+    trackAnalytics: true,
     ...overrides,
   };
 }
@@ -22,11 +26,13 @@ function record(overrides: Partial<RedirectRecord> = {}): RedirectRecord {
 function cached(overrides: Partial<CachedRedirect> = {}): CachedRedirect {
   return {
     linkId,
+    workspaceId,
     destinationUrl: 'https://example.com/cached',
     status: 'active',
     expiresAt: null,
     maxClicks: null,
     passwordProtected: false,
+    trackAnalytics: true,
     ...overrides,
   };
 }
@@ -37,6 +43,7 @@ function createHarness() {
   const cacheGet = jest.fn<RedirectCacheService['get']>();
   const cacheSet = jest.fn<RedirectCacheService['set']>();
   const cacheInvalidate = jest.fn<RedirectCacheService['invalidate']>();
+  const enqueue = jest.fn<AnalyticsQueueService['enqueue']>().mockResolvedValue(undefined);
   const service = new RedirectsService(
     { findLink, claimLimitedClick } as unknown as RedirectsRepository,
     {
@@ -44,6 +51,7 @@ function createHarness() {
       set: cacheSet,
       invalidate: cacheInvalidate,
     } as unknown as RedirectCacheService,
+    { enqueue } as unknown as AnalyticsQueueService,
   );
 
   return {
@@ -53,6 +61,7 @@ function createHarness() {
     cacheGet,
     cacheSet,
     cacheInvalidate,
+    enqueue,
   };
 }
 
@@ -102,6 +111,41 @@ describe('RedirectsService.resolve', () => {
     });
     expect(harness.findLink).not.toHaveBeenCalled();
     expect(harness.claimLimitedClick).not.toHaveBeenCalled();
+    expect(harness.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        linkId,
+        workspaceId,
+        incrementLinkCount: true,
+        referrerHost: null,
+        isBot: false,
+      }),
+    );
+  });
+
+  it('captures referrer and bot context for click events', async () => {
+    const harness = createHarness();
+    harness.cacheGet.mockResolvedValue(cached());
+
+    await harness.service.resolve('localhost:4000', 'cachedlink', {
+      referrer: 'https://news.example.com/article',
+      userAgent: 'Googlebot/2.1',
+    });
+
+    expect(harness.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        referrerHost: 'news.example.com',
+        isBot: true,
+      }),
+    );
+  });
+
+  it('does not track clicks when analytics are disabled for the link', async () => {
+    const harness = createHarness();
+    harness.cacheGet.mockResolvedValue(cached({ trackAnalytics: false }));
+
+    await harness.service.resolve('localhost:4000', 'cachedlink');
+
+    expect(harness.enqueue).not.toHaveBeenCalled();
   });
 
   it('rejects cached links that have expired and clears the cache entry', async () => {
@@ -127,6 +171,12 @@ describe('RedirectsService.resolve', () => {
     });
     expect(harness.findLink).not.toHaveBeenCalled();
     expect(harness.claimLimitedClick).toHaveBeenCalledWith(linkId, expect.any(Date));
+    expect(harness.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        linkId,
+        incrementLinkCount: false,
+      }),
+    );
   });
 
   it('returns gone when a cached click limit is exhausted', async () => {

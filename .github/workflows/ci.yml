@@ -44,6 +44,9 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Check database migrations and constraints
+        run: pnpm db:test
+
       - name: Build
         run: pnpm build
 

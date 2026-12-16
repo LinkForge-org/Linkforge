@@ -3,6 +3,7 @@
 import { hasWorkspacePermission } from '@linkforge/contracts';
 import Link from 'next/link';
 import { Alert } from '@/components/ui/alert';
+import { WorkspaceAnalytics } from '@/features/analytics/workspace-analytics';
 import { formatDate } from '@/features/links/format';
 import { LinkStatusBadge } from '@/features/links/link-status-badge';
 import { useLinks } from '@/features/links/queries';
@@ -130,6 +131,8 @@ export default function DashboardPage() {
           </p>
         </article>
       </section>
+
+      <WorkspaceAnalytics workspaceId={workspace?.id} />
 
       <section className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <article className="overflow-hidden rounded-xl border border-line bg-panel">

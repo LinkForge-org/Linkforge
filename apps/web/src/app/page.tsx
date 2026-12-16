@@ -80,8 +80,22 @@ export default function HomePage() {
         </div>
       </section>
 
-      <footer className="border-t border-line pt-6 text-sm text-muted">
-        Phase 3: verified authentication, personal workspace provisioning, and role-aware tenancy.
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-sm text-muted">
+        <p>© {new Date().getFullYear()} LinkForge</p>
+        <nav aria-label="Legal" className="flex flex-wrap items-center gap-4">
+          <Link href="/privacy" className="transition hover:text-ink">
+            Privacy
+          </Link>
+          <Link href="/terms" className="transition hover:text-ink">
+            Terms
+          </Link>
+          <Link href="/acceptable-use" className="transition hover:text-ink">
+            Acceptable use
+          </Link>
+          <Link href="/report-abuse" className="transition hover:text-ink">
+            Report abuse
+          </Link>
+        </nav>
       </footer>
     </main>
   );

@@ -1,20 +1,36 @@
 import {
+  abuseReportListPageSchema,
+  abuseReportReceiptSchema,
+  abuseReportSchema,
   accountSchema,
   apiErrorEnvelopeSchema,
   apiResponseSchema,
+  auditLogListPageSchema,
   deleteLinkResultSchema,
+  linkAnalyticsSchema,
   linkListPageSchema,
   linkSummarySchema,
+  workspaceAnalyticsSchema,
   workspaceDetailSchema,
   workspaceSummarySchema,
+  type AbuseReport,
+  type AbuseReportListPage,
+  type AbuseReportReceipt,
+  type AbuseReportStatus,
   type Account,
+  type AnalyticsRangeDays,
+  type AuditLogListPage,
+  type CreateAbuseReportInput,
   type CreateLinkInput,
   type DeleteLinkResult,
+  type LinkAnalytics,
   type LinkListPage,
   type LinkListStateContract,
   type LinkSummary,
+  type UpdateAbuseReportInput,
   type UpdateLinkInput,
   type UpdateWorkspaceInput,
+  type WorkspaceAnalytics,
   type WorkspaceDetail,
   type WorkspaceSummary,
 } from '@linkforge/contracts';
@@ -180,4 +196,87 @@ export function deleteLink(workspaceId: string, linkId: string): Promise<DeleteL
   return apiRequest(`/workspaces/${workspaceId}/links/${linkId}`, deleteLinkResultSchema, {
     method: 'DELETE',
   });
+}
+
+export function getWorkspaceAnalytics(
+  workspaceId: string,
+  days: AnalyticsRangeDays,
+): Promise<WorkspaceAnalytics> {
+  return apiRequest(`/workspaces/${workspaceId}/analytics?days=${days}`, workspaceAnalyticsSchema);
+}
+
+export function getLinkAnalytics(
+  workspaceId: string,
+  linkId: string,
+  days: AnalyticsRangeDays,
+): Promise<LinkAnalytics> {
+  return apiRequest(
+    `/workspaces/${workspaceId}/analytics/links/${linkId}?days=${days}`,
+    linkAnalyticsSchema,
+  );
+}
+
+export function submitAbuseReport(input: CreateAbuseReportInput): Promise<AbuseReportReceipt> {
+  return apiRequest('/abuse-reports', abuseReportReceiptSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export interface AbuseReportListFilters {
+  status?: AbuseReportStatus;
+  cursor?: string;
+  limit?: number;
+}
+
+export function getAbuseReports(
+  filters: AbuseReportListFilters = {},
+): Promise<AbuseReportListPage> {
+  const params = new URLSearchParams({ limit: String(filters.limit ?? 25) });
+
+  if (filters.status) {
+    params.set('status', filters.status);
+  }
+
+  if (filters.cursor) {
+    params.set('cursor', filters.cursor);
+  }
+
+  return apiEnvelopeRequest(`/admin/abuse-reports?${params.toString()}`, abuseReportListPageSchema);
+}
+
+export function updateAbuseReport(
+  reportId: string,
+  input: UpdateAbuseReportInput,
+): Promise<AbuseReport> {
+  return apiRequest(`/admin/abuse-reports/${reportId}`, abuseReportSchema, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export interface AuditLogListFilters {
+  action?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export function getAuditLogs(
+  workspaceId: string,
+  filters: AuditLogListFilters = {},
+): Promise<AuditLogListPage> {
+  const params = new URLSearchParams({ limit: String(filters.limit ?? 25) });
+
+  if (filters.action) {
+    params.set('action', filters.action);
+  }
+
+  if (filters.cursor) {
+    params.set('cursor', filters.cursor);
+  }
+
+  return apiEnvelopeRequest(
+    `/workspaces/${workspaceId}/audit-logs?${params.toString()}`,
+    auditLogListPageSchema,
+  );
 }

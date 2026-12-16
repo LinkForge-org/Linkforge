@@ -10,9 +10,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@linkforge/contracts": "workspace:*",
     "@linkforge/database": "workspace:*",
     "bullmq": "^6.7.12",
     "dotenv": "^18.0.10",
+    "drizzle-orm": "^0.45.4",
     "ioredis": "^6.1.1",
     "zod": "^4.6.7"
   },

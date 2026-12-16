@@ -7,11 +7,13 @@ import type { CachedRedirect, RedirectRecord } from './redirect.types';
 
 const cachedRedirectSchema = z.object({
   linkId: z.uuid(),
+  workspaceId: z.uuid(),
   destinationUrl: z.url(),
   status: z.enum(LINK_STATUSES),
   expiresAt: z.iso.datetime({ offset: true }).nullable(),
   maxClicks: z.number().int().positive().nullable(),
   passwordProtected: z.boolean(),
+  trackAnalytics: z.boolean(),
 });
 
 @Injectable()
@@ -52,11 +54,13 @@ export class RedirectCacheService {
   async set(hostname: string, shortCode: string, record: RedirectRecord): Promise<void> {
     const value: CachedRedirect = {
       linkId: record.id,
+      workspaceId: record.workspaceId,
       destinationUrl: record.destinationUrl,
       status: record.status,
       expiresAt: record.expiresAt?.toISOString() ?? null,
       maxClicks: record.maxClicks,
       passwordProtected: record.passwordProtected,
+      trackAnalytics: record.trackAnalytics,
     };
 
     await this.redis.set(this.key(hostname, shortCode), JSON.stringify(value), this.ttlSeconds);
@@ -67,6 +71,6 @@ export class RedirectCacheService {
   }
 
   private key(hostname: string, shortCode: string): string {
-    return `linkforge:redirect:v1:${hostname}:${shortCode}`;
+    return `linkforge:redirect:v2:${hostname}:${shortCode}`;
   }
 }

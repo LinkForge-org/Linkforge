@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Req, UseGuards } from '@nestjs/common';
 import {
   ApiBody,
   ApiCookieAuth,
@@ -14,9 +14,12 @@ import {
   type WorkspaceMember,
   type WorkspaceSummary,
 } from '@linkforge/contracts';
+import type { Request } from 'express';
+import { AuditService } from '../audit/audit.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { SessionGuard } from '../auth/session.guard';
+import { getClientIp } from '../common/client-ip';
 import { CurrentWorkspace } from './current-workspace.decorator';
 import type { WorkspaceContext } from '../auth/auth.types';
 import { RequireWorkspacePermission } from './workspace-permission.decorator';
@@ -28,7 +31,10 @@ import { WorkspacesService } from './workspaces.service';
 @Controller('workspaces')
 @UseGuards(SessionGuard)
 export class WorkspacesController {
-  constructor(private readonly workspaces: WorkspacesService) {}
+  constructor(
+    private readonly workspaces: WorkspacesService,
+    private readonly audit: AuditService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List workspaces for the authenticated user' })
@@ -65,12 +71,21 @@ export class WorkspacesController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('workspaceId') workspaceId: string,
     @Body() body: unknown,
+    @Req() request: Request,
   ): Promise<{ data: WorkspaceSummary }> {
     const input: UpdateWorkspaceInput = updateWorkspaceSchema.parse(body);
+    const updated = await this.workspaces.updateWorkspaceName(user, workspaceId, input.name);
 
-    return {
-      data: await this.workspaces.updateWorkspaceName(user, workspaceId, input.name),
-    };
+    await this.audit.record({
+      workspaceId,
+      actorUserId: user.id,
+      action: 'workspace.updated',
+      resourceType: 'workspace',
+      resourceId: workspaceId,
+      ipAddress: getClientIp(request),
+    });
+
+    return { data: updated };
   }
 
   @Get(':workspaceId/members')

@@ -2,7 +2,9 @@ import { z } from 'zod';
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
+  ANALYTICS_CLICK_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
 });
 
 export type WorkerEnv = z.infer<typeof envSchema>;

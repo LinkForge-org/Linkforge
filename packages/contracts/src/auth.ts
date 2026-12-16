@@ -6,6 +6,7 @@ export const authUserSchema = z.object({
   email: z.email(),
   emailVerified: z.boolean(),
   image: z.string().nullable().optional(),
+  isPlatformAdmin: z.boolean(),
 });
 
 export const accountSchema = z.object({

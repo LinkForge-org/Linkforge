@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { LinkAnalytics } from '@/features/analytics/link-analytics';
 import { CopyLinkButton } from '@/features/links/copy-link-button';
 import {
   destinationHost,
@@ -142,6 +143,8 @@ function LinkDetail({ link }: { link: LinkSummary }) {
           </button>
         </Alert>
       ) : null}
+
+      <LinkAnalytics workspaceId={link.workspaceId} linkId={link.id} />
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <section className="space-y-5 rounded-xl border border-line bg-panel p-6">

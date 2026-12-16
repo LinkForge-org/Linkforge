@@ -58,6 +58,22 @@ Redis caches active redirect metadata by normalized hostname and short code. Pos
 
 Links with `max_clicks` are claimed through a conditional PostgreSQL update that verifies current active status, expiry, password protection, and remaining clicks. This preserves concurrency safety even with stale cache metadata. Links without a click limit avoid the synchronous write; M5 analytics will count those redirects asynchronously. Unknown domains or codes return `404`; known but unavailable links return `410`.
 
+## ADR-013: Click analytics are asynchronous and idempotent
+
+Successful redirects publish a BullMQ job on `linkforge-click-events` after resolution succeeds. Publishing is fire-and-forget: the redirect returns `302` even if Redis or the queue is unavailable, so analytics can lose events rather than add latency or fail navigation. Each job carries a UUID `eventId`, also used as the BullMQ job ID, and the worker inserts into `click_events` with conflict-ignore before aggregating.
+
+The worker persists the raw event, upserts the UTC `link_daily_stats` row, and conditionally increments `links.click_count`. Limited links set `incrementLinkCount` to false because their authoritative count was already claimed synchronously in the redirect path; unlimited links increment asynchronously only while `max_clicks` remains null. This prevents double counting and keeps ADR-009 enforcement intact.
+
+Redirect cache entries include `workspace_id` and `track_analytics`, and the cache key is versioned so old payloads are ignored. The dashboard reads only daily aggregates through workspace and link analytics endpoints for 7, 30, or 90 UTC days, zero-filled to a complete series. Unique-visitor hashing, country/device breakdowns, raw-event APIs, and retention controls remain deferred.
+
+## ADR-014: Launch security controls favor defense-in-depth and explicit operator workflows
+
+M6 adds layered controls without changing the core tenancy, redirect, or analytics contracts. Redis fixed-window rate limiting uses hashed identifiers and falls back to per-process memory counters if Redis is unavailable; limits cover auth, general API, redirect, abuse-report, and per-user link-creation traffic, and `TRUST_PROXY` remains off unless a trusted proxy overwrites forwarded headers. Platform moderation is gated by an allowlisted verified admin email rather than a new user role, because platform staff are not workspace tenants and adding a global role would alter the existing permission model.
+
+Public abuse submissions may reference any URL, while matched LinkForge links are associated by hostname and short code. Moderation records status and required closing notes but does not automatically disable links; containment remains an explicit action in the owning workspace, preserving the workspace authority boundary and its audit trail. Workspace owners and admins receive `audit:read` for audited link, workspace, and matched-abuse events. Audit IP hashes use HMAC-SHA256 with optional `AUDIT_IP_HASH_SECRET` (falling back to `BETTER_AUTH_SECRET`), and moderation resolution notes stay on the admin-only report rather than entering workspace-visible audit metadata.
+
+Operational visibility is provided by database-backed readiness, structured request logs with normalized routes and request IDs, and optional bearer-token-protected Prometheus metrics; an unset `METRICS_TOKEN` disables the endpoint with `404`. Backups use PostgreSQL custom-format dumps with sibling SHA-256 verification and a guarded restore script rather than introducing a backup service dependency. Privacy, terms, acceptable-use, and report-abuse pages ship with the web app, but real support contact details, legal review, production email, and the staging launch checklist/runbook sign-off remain deployment gates.
+
 ## Deferred decisions for later phases
 
 - Production email transport and deliverability configuration.

@@ -12,11 +12,13 @@ export class RedirectsRepository {
     const rows = await this.database.db
       .select({
         id: links.id,
+        workspaceId: links.workspaceId,
         destinationUrl: links.destinationUrl,
         status: links.status,
         expiresAt: links.expiresAt,
         maxClicks: links.maxClicks,
         passwordHash: links.passwordHash,
+        trackAnalytics: links.trackAnalytics,
       })
       .from(links)
       .innerJoin(domains, eq(domains.id, links.domainId))
@@ -39,11 +41,13 @@ export class RedirectsRepository {
 
     return {
       id: row.id,
+      workspaceId: row.workspaceId,
       destinationUrl: row.destinationUrl,
       status: row.status,
       expiresAt: row.expiresAt,
       maxClicks: row.maxClicks,
       passwordProtected: row.passwordHash !== null,
+      trackAnalytics: row.trackAnalytics,
     };
   }
 

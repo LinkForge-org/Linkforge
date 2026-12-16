@@ -7,6 +7,7 @@ export interface AuthenticatedUser {
   email: string;
   emailVerified: boolean;
   image: string | null;
+  isPlatformAdmin: boolean;
 }
 
 export interface AuthContext {

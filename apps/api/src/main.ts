@@ -9,6 +9,11 @@ import { AppModule } from './app.module';
 import { AuthService } from './auth/auth.service';
 import { ApiExceptionFilter } from './common/api-exception.filter';
 import { requestIdMiddleware } from './common/request-id.middleware';
+import { securityHeadersMiddleware } from './common/security-headers.middleware';
+import { MetricsService } from './observability/metrics.service';
+import { createHttpObservabilityMiddleware } from './observability/http-observability.middleware';
+import { createRateLimitMiddleware } from './rate-limit/rate-limit.middleware';
+import { RateLimitService } from './rate-limit/rate-limit.service';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -19,12 +24,26 @@ async function bootstrap(): Promise<void> {
   const port = config.getOrThrow<number>('API_PORT');
   const webOrigin = config.getOrThrow<string>('WEB_ORIGIN');
 
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.getOrThrow<boolean>('TRUST_PROXY'));
+  app.use(securityHeadersMiddleware);
   app.use(requestIdMiddleware);
   app.enableCors({
     origin: webOrigin,
     credentials: true,
-    exposedHeaders: ['x-request-id'],
+    exposedHeaders: [
+      'x-request-id',
+      'RateLimit-Limit',
+      'RateLimit-Remaining',
+      'RateLimit-Reset',
+      'Retry-After',
+    ],
   });
+
+  const metrics = app.get(MetricsService);
+  const rateLimit = app.get(RateLimitService);
+  app.use(createHttpObservabilityMiddleware(metrics));
+  app.use(createRateLimitMiddleware((policy, identifier) => rateLimit.consume(policy, identifier)));
 
   const auth = app.get(AuthService);
   app.use('/api/auth', toNodeHandler(auth.auth));
@@ -49,7 +68,11 @@ async function bootstrap(): Promise<void> {
     .addTag('auth')
     .addTag('workspaces')
     .addTag('links')
+    .addTag('analytics')
     .addTag('redirects')
+    .addTag('abuse')
+    .addTag('abuse-admin')
+    .addTag('audit')
     .addCookieAuth('better-auth.session_token')
     .build();
 

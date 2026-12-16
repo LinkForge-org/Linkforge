@@ -3,6 +3,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import type { AuthenticatedRequest } from './auth.types';
 import { SessionGuard } from './session.guard';
 import type { AuthService } from './auth.service';
+import type { PlatformAdminService } from './platform-admin.service';
 
 function httpContext(request: AuthenticatedRequest): ExecutionContext {
   return {
@@ -38,9 +39,13 @@ function sessionFixture(emailVerified: boolean) {
 
 describe('SessionGuard', () => {
   const getSession = jest.fn<AuthService['getSession']>();
+  const isPlatformAdmin = jest.fn<PlatformAdminService['isPlatformAdmin']>();
 
   function createGuard() {
-    return new SessionGuard({ getSession } as unknown as AuthService);
+    return new SessionGuard(
+      { getSession } as unknown as AuthService,
+      { isPlatformAdmin } as unknown as PlatformAdminService,
+    );
   }
 
   it('rejects requests without a session', async () => {
@@ -61,9 +66,11 @@ describe('SessionGuard', () => {
 
   it('attaches a verified session to the request', async () => {
     getSession.mockResolvedValue(sessionFixture(true));
+    isPlatformAdmin.mockReturnValue(false);
     const request = {} as AuthenticatedRequest;
 
     await expect(createGuard().canActivate(httpContext(request))).resolves.toBe(true);
+    expect(isPlatformAdmin).toHaveBeenCalledWith('verified@example.com');
     expect(request.authContext).toEqual({
       sessionId: 'session-1',
       user: {
@@ -72,7 +79,19 @@ describe('SessionGuard', () => {
         email: 'verified@example.com',
         emailVerified: true,
         image: null,
+        isPlatformAdmin: false,
       },
     });
+  });
+
+  it('marks allowlisted platform administrators in the session context', async () => {
+    const session = sessionFixture(true);
+    session.user.email = 'Admin@Example.com';
+    getSession.mockResolvedValue(session);
+    isPlatformAdmin.mockReturnValue(true);
+    const request = {} as AuthenticatedRequest;
+
+    await expect(createGuard().canActivate(httpContext(request))).resolves.toBe(true);
+    expect(request.authContext?.user.isPlatformAdmin).toBe(true);
   });
 });

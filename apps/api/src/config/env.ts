@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+const booleanString = (defaultValue: 'true' | 'false') =>
+  z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .default(defaultValue)
+    .transform((value) => value === true || value === 'true');
+
+const optionalSecret = (minimumLength: number) =>
+  z.string().min(minimumLength, `must be at least ${minimumLength} characters`).optional();
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(4000),
@@ -20,6 +29,25 @@ const envSchema = z.object({
     .default('localhost'),
   PLATFORM_URL: z.url().optional(),
   REDIRECT_CACHE_TTL_SECONDS: z.coerce.number().int().min(1).max(3600).default(60),
+  TRUST_PROXY: booleanString('false'),
+  RATE_LIMIT_ENABLED: booleanString('true'),
+  RATE_LIMIT_AUTH_PER_MINUTE: z.coerce.number().int().positive().max(10000).default(60),
+  RATE_LIMIT_API_PER_MINUTE: z.coerce.number().int().positive().max(100000).default(300),
+  RATE_LIMIT_REDIRECT_PER_MINUTE: z.coerce.number().int().positive().max(100000).default(1200),
+  RATE_LIMIT_LINK_CREATE_PER_MINUTE: z.coerce.number().int().positive().max(1000).default(30),
+  RATE_LIMIT_ABUSE_PER_10_MINUTES: z.coerce.number().int().positive().max(1000).default(10),
+  PLATFORM_ADMIN_EMAILS: z
+    .string()
+    .trim()
+    .default('')
+    .refine(
+      (value) =>
+        value.length === 0 ||
+        value.split(',').every((email) => z.email().safeParse(email.trim().toLowerCase()).success),
+      'must be a comma-separated list of valid email addresses',
+    ),
+  AUDIT_IP_HASH_SECRET: optionalSecret(32),
+  METRICS_TOKEN: optionalSecret(16),
 });
 
 export type ApiEnv = z.infer<typeof envSchema>;

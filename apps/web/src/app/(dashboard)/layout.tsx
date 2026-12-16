@@ -1,11 +1,12 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { hasWorkspacePermission } from '@linkforge/contracts';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { useWorkspaces } from '@/features/workspaces/queries';
+import { useAccount, useWorkspaces } from '@/features/workspaces/queries';
 import { authClient } from '@/lib/auth-client';
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
@@ -14,6 +15,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { data: session, isPending } = authClient.useSession();
   const workspaces = useWorkspaces(Boolean(session?.user));
+  const account = useAccount(Boolean(session?.user));
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
@@ -37,6 +39,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }
 
   const activeWorkspace = workspaces.data?.[0];
+  const canReadAudit = activeWorkspace
+    ? hasWorkspacePermission(activeWorkspace.role, 'audit:read')
+    : false;
+  const isPlatformAdmin = account.data?.user.isPlatformAdmin ?? false;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -81,6 +87,32 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               >
                 Links
               </Link>
+              {canReadAudit ? (
+                <Link
+                  href="/dashboard/audit"
+                  aria-current={pathname.startsWith('/dashboard/audit') ? 'page' : undefined}
+                  className={
+                    pathname.startsWith('/dashboard/audit')
+                      ? 'rounded-md bg-ink/5 px-2.5 py-1.5 font-medium text-ink'
+                      : 'rounded-md px-2.5 py-1.5 font-medium text-muted transition hover:bg-ink/5 hover:text-ink'
+                  }
+                >
+                  Audit
+                </Link>
+              ) : null}
+              {isPlatformAdmin ? (
+                <Link
+                  href="/admin/abuse-reports"
+                  aria-current={pathname.startsWith('/admin/abuse-reports') ? 'page' : undefined}
+                  className={
+                    pathname.startsWith('/admin/abuse-reports')
+                      ? 'rounded-md bg-ink/5 px-2.5 py-1.5 font-medium text-ink'
+                      : 'rounded-md px-2.5 py-1.5 font-medium text-muted transition hover:bg-ink/5 hover:text-ink'
+                  }
+                >
+                  Abuse queue
+                </Link>
+              ) : null}
             </nav>
           </div>
 
